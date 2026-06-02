@@ -1,0 +1,14 @@
+version: "3.8"
+services:
+  energy-rl-core:
+    build:
+      context: ../               
+      dockerfile: docker/dockerfile 
+    container_name: energy-rl-core
+    environment:
+      - PYTHONUNBUFFERED=1       
+    volumes:
+      - ../src:/app/src
+      - ../logs:/app/logs
+    command: python src/simulation_ai/train.py 
+    restart: "no"
