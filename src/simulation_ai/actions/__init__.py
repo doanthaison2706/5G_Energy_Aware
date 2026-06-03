@@ -1,6 +1,5 @@
 """Action mapping utilities."""
 
-from .mapping import ActionMapping, DecodedAction
+from .action_mapping import ActionMapping, DecodedAction
 
 __all__ = ["ActionMapping", "DecodedAction"]
-

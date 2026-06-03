@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from src.mobility import BaseStationLayout, UserState
+from simulation_ai.mobility import BaseStationLayout, UserState
 
 
 @dataclass(frozen=True)
