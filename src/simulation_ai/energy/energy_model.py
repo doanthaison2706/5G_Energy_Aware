@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from src.actions import DecodedAction
+from simulation_ai.actions import DecodedAction
 from src.simulation_ai.config import OperationMode
 
 
