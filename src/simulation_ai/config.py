@@ -31,80 +31,25 @@ ACTION_SPACE_SIZE: Final[int] = len(POWER_LEVELS) * len(OPERATION_MODES)
 
 
 @dataclass(frozen=True)
-class ScenarioConfig:
-    """Static scenario parameters for the first supported V0 scenario."""
-
-    name: str = "Indoor Hotspot"
-    scenario_id: str = "indoor_hotspot"
-    description: str = "3GPP Indoor hotspot deployment scenario"
-
-    num_sites: int = 12
-    num_sectors: int = 1
-    num_ues: int = 120
-    length_m: float = 120.0
-    width_m: float = 50.0
-    cell_radius_m: float = 15.0
-    antenna_height_m: float = 3.0
-    ue_speed_mps: float = 0.83
-
-    sim_time_s: int = 300
-    time_step_s: float = 1.0
-    seed: int = 42
-
-    @property
-    def num_cells(self) -> int:
-        return self.num_sites * self.num_sectors
-
-    @property
-    def episode_steps(self) -> int:
-        return int(self.sim_time_s / self.time_step_s)
-
-
-@dataclass(frozen=True)
 class NetworkConfig:
-    """Radio and traffic parameters used by the simplified 5G simulator."""
+    """Global radio model behavior for V0.
 
-    carrier_frequency_ghz: float = 4.0
-    system_bandwidth_hz: float = 200e6
+    Deployment-specific radio and traffic values come from scenario JSON.
+    """
+
     spectral_efficiency_factor: float = 0.6
     noise_figure_db: float = 9.0
     temperature_k: float = 290.0
-
-    min_tx_power_dbm: float = 10.0
-    max_tx_power_dbm: float = 23.0
     shadow_fading_std_db: float = 3.0
-    sinr_drop_threshold_linear: float = 0.5
-
-    traffic_demand_per_ue_bps: float = 5e6
-    traffic_lambda: float = 20.0
-    peak_hour_multiplier: float = 1.5
     base_latency_ms: float = 5.0
+    severe_sinr_outage_threshold_linear: float = 0.05
 
 
 @dataclass(frozen=True)
 class EnergyConfig:
-    """Energy model and V0 energy context."""
+    """Global energy-model behavior for V0."""
 
-    idle_power_w: float = 15.0
-    max_power_w: float = 50.0
-    solar_power_max_w: float = 600.0
-
-    # V0 keeps these out of state/reward, but logs can still use them later.
-    grid_price_per_kwh: float = 0.0
-    carbon_intensity_kg_per_kwh: float = 0.0
-
-
-@dataclass(frozen=True)
-class QoSConfig:
-    """QoS constraints for reward penalties and violation logging."""
-
-    latency_threshold_ms: float = 50.0
-    drop_call_threshold: float = 0.01
-    prb_usage_threshold: float = 0.90
-    cpu_usage_threshold: float = 0.90
-    rsrp_serving_threshold_dbm: float = -110.0
-    rsrp_target_threshold_dbm: float = -100.0
-    rsrp_measurement_threshold_dbm: float = -115.0
+    solar_enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -212,10 +157,8 @@ class SimulationConfig:
 
     version: str = "V0"
     experiment_name: str = "v0_reactive_baseline"
-    scenario: ScenarioConfig = field(default_factory=ScenarioConfig)
     network: NetworkConfig = field(default_factory=NetworkConfig)
     energy: EnergyConfig = field(default_factory=EnergyConfig)
-    qos: QoSConfig = field(default_factory=QoSConfig)
     reward: RewardConfig = field(default_factory=RewardConfig)
     state: StateConfig = field(default_factory=StateConfig)
     action: ActionConfig = field(default_factory=ActionConfig)
@@ -244,4 +187,3 @@ def encode_action(power_level: float, operation_mode: OperationMode | int) -> in
     """Encode a V0 action with the default action mapping."""
 
     return DEFAULT_CONFIG.action.encode(power_level, operation_mode)
-

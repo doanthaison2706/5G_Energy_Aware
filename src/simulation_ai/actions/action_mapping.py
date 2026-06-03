@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from src.simulation_ai.config import OPERATION_MODES, POWER_LEVELS, OperationMode
+from simulation_ai.config import OPERATION_MODES, POWER_LEVELS, OperationMode
 
 
 @dataclass(frozen=True)
@@ -81,4 +81,3 @@ class ActionMapping:
         """Clip action index into the valid discrete range."""
 
         return max(0, min(int(action_index), self.size - 1))
-

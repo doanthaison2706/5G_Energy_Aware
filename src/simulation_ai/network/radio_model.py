@@ -60,7 +60,7 @@ class RadioModel:
         self,
         scenario_config: Any,
         network_config: Any,
-        qos_config: Any,
+        qos_config: Any | None = None,
         seed: int | None = None,
     ) -> None:
         self.scenario_config = scenario_config
@@ -69,17 +69,20 @@ class RadioModel:
         self.seed = seed if seed is not None else self._get_scenario("seed", 42)
         self.rng = np.random.default_rng(self.seed)
 
-        self.frequency_ghz = float(self._get_network("carrier_frequency_ghz", 4.0))
-        self.bandwidth_hz = float(self._get_network("system_bandwidth_hz", 200e6))
+        self.frequency_ghz = float(self._get_scenario("carrier_frequency_ghz", 4.0))
+        self.bandwidth_hz = float(self._get_scenario("system_bandwidth_hz", 200e6))
         self.efficiency = float(self._get_network("spectral_efficiency_factor", 0.6))
-        self.min_tx_power_dbm = float(self._get_network("min_tx_power_dbm", 10.0))
-        self.max_tx_power_dbm = float(self._get_network("max_tx_power_dbm", 23.0))
+        self.min_tx_power_dbm = float(self._get_scenario("min_tx_power_dbm", 10.0))
+        self.max_tx_power_dbm = float(self._get_scenario("max_tx_power_dbm", 23.0))
         self.shadow_std_db = float(self._get_network("shadow_fading_std_db", 3.0))
         self.base_latency_ms = float(self._get_network("base_latency_ms", 5.0))
-        self.sinr_drop_threshold = float(
-            self._get_network("sinr_drop_threshold_linear", 0.5)
+        self.severe_sinr_outage_threshold = float(
+            self._get_network("severe_sinr_outage_threshold_linear", 0.05)
         )
         self.prb_threshold = float(self._get_qos("prb_usage_threshold", 0.90))
+        self.rsrp_serving_threshold_dbm = float(
+            self._get_qos("rsrp_serving_threshold_dbm", -110.0)
+        )
 
         self.noise_mw = self._thermal_noise_mw()
 
@@ -119,12 +122,18 @@ class RadioModel:
             traffic_demand_bps=traffic_demand_bps,
         )
         latency_ms = self._latency_ms(prb_usage_per_cell)
-        drop_rate = float(np.mean(sinr_linear < self.sinr_drop_threshold))
+        serving_rsrp_dbm = rsrp_dbm[serving_cell, np.arange(active_ues)]
+        drop_rate = self._drop_rate(
+            serving_rsrp_dbm=serving_rsrp_dbm,
+            sinr_linear=sinr_linear,
+            serving_cell=serving_cell,
+            prb_usage_per_cell=prb_usage_per_cell,
+        )
 
         metrics = NetworkMetrics(
             prb_usage=float(np.mean(prb_usage_per_cell)),
             cpu_usage=float(np.clip(np.mean(prb_usage_per_cell) * 0.85 + traffic_load * 0.15, 0.0, 1.0)),
-            rsrp_dbm=float(np.mean(rsrp_dbm[serving_cell, np.arange(active_ues)])),
+            rsrp_dbm=float(np.mean(serving_rsrp_dbm)),
             sinr_linear=float(np.mean(sinr_linear)),
             latency_ms=float(latency_ms),
             traffic_load=float(traffic_load),
@@ -214,6 +223,22 @@ class RadioModel:
         system_prb = float(np.mean(prb_usage_per_cell))
         return self.base_latency_ms / max(1.0 - system_prb, 1e-3)
 
+    def _drop_rate(
+        self,
+        *,
+        serving_rsrp_dbm: np.ndarray,
+        sinr_linear: np.ndarray,
+        serving_cell: np.ndarray,
+        prb_usage_per_cell: np.ndarray,
+    ) -> float:
+        serving_prb = prb_usage_per_cell[serving_cell]
+        outage = (
+            (serving_rsrp_dbm < self.rsrp_serving_threshold_dbm)
+            | (sinr_linear < self.severe_sinr_outage_threshold)
+            | (serving_prb > self.prb_threshold)
+        )
+        return float(np.mean(outage)) if len(outage) else 0.0
+
     def _empty_result(
         self,
         num_cells: int,
@@ -273,7 +298,11 @@ class RadioModel:
         return getattr(self.network_config, name, default)
 
     def _get_qos(self, name: str, default: Any) -> Any:
+        scenario_value = self._get_scenario(name, None)
+        if scenario_value is not None:
+            return scenario_value
+        if self.qos_config is None:
+            return default
         if isinstance(self.qos_config, dict):
             return self.qos_config.get(name, default)
         return getattr(self.qos_config, name, default)
-
