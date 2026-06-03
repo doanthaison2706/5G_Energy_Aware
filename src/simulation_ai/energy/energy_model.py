@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from simulation_ai.actions import DecodedAction
-from src.simulation_ai.config import OperationMode
+from simulation_ai.config import OperationMode
 
 
 @dataclass(frozen=True)
@@ -57,20 +57,17 @@ class EnergyModel:
         self.energy_config = energy_config
         self.reward_config = reward_config
 
-        self.num_cells = int(
-            self._get_scenario(
-                "num_cells",
-                self._get_scenario("numSites", 12)
-                * self._get_scenario("numSectors", 1),
-            )
+        self.num_cells = int(self._get_scenario("num_cells", 12))
+        self.time_step_s = float(self._get_scenario("time_step_s", 1.0))
+        self.idle_power_w = float(self._get_scenario("idle_power_w", 15.0))
+        self.max_power_w = float(self._get_scenario("max_power_w", 50.0))
+        self.solar_power_max_w = float(
+            self._get_scenario("solar_power_max_w", self.num_cells * self.max_power_w)
         )
-        self.time_step_s = float(self._get_scenario("time_step_s", self._get_scenario("timeStep", 1.0)))
-        self.idle_power_w = float(self._get_energy("idle_power_w", self._get_scenario("idlePower", 15.0)))
-        self.max_power_w = float(self._get_energy("max_power_w", self._get_scenario("basePower", 50.0)))
-        self.solar_power_max_w = float(self._get_energy("solar_power_max_w", self.num_cells * self.max_power_w))
-        self.grid_price_per_kwh = float(self._get_energy("grid_price_per_kwh", 0.0))
+        self.solar_enabled = bool(self._get_energy("solar_enabled", True))
+        self.grid_price_per_kwh = float(self._get_scenario("grid_price_per_kwh", 0.0))
         self.carbon_intensity_kg_per_kwh = float(
-            self._get_energy("carbon_intensity_kg_per_kwh", 0.0)
+            self._get_scenario("carbon_intensity_kg_per_kwh", 0.0)
         )
 
     def evaluate(
@@ -132,6 +129,9 @@ class EnergyModel:
     def solar_power_available_w(self, step: int) -> float:
         """Simple daytime solar curve used in V0/V1 energy context."""
 
+        if not self.solar_enabled:
+            return 0.0
+
         time_of_day = self.time_of_day(step)
         solar_curve = np.sin(np.pi * time_of_day)
         return float(max(0.0, solar_curve) * self.solar_power_max_w)
@@ -172,4 +172,3 @@ class EnergyModel:
         if isinstance(self.reward_config, dict):
             return self.reward_config.get(name, default)
         return getattr(self.reward_config, name, default)
-

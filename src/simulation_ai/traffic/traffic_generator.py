@@ -116,7 +116,7 @@ class TrafficGenerator:
 
         ue_count = self._generate_ue_count(traffic_load, num_ues)
         demand_per_ue_bps = float(
-            self._get_network("traffic_demand_per_ue_bps", self._get("trafficDemandPerUE", 5e6))
+            self._get("traffic_demand_per_ue_bps", self._get("trafficDemandPerUE", 5e6))
         )
         traffic_demand_bps = ue_count.astype(np.float32) * demand_per_ue_bps * traffic_load
 
@@ -141,7 +141,7 @@ class TrafficGenerator:
         burst = self._random_bursts(episode_steps, max_bursts=3)
 
         peak_multiplier = float(
-            self._get_network("peak_hour_multiplier", self._get("peakHourMultiplier", 1.5))
+            self._get("peak_hour_multiplier", self._get("peakHourMultiplier", 1.5))
         )
         load = (base + daily_cycle + lunch_peak + evening_peak + burst + noise)
         load *= max(0.1, peak_multiplier) / 1.5
@@ -205,4 +205,3 @@ class TrafficGenerator:
         if isinstance(self.network_config, dict):
             return self.network_config.get(name, default)
         return getattr(self.network_config, name, default)
-

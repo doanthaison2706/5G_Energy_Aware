@@ -22,7 +22,7 @@ from simulation_ai.network import RadioModel
 from simulation_ai.reward import V0RewardFunction
 from simulation_ai.scenarios import load_scenario
 from simulation_ai.traffic import TrafficGenerator
-from src.simulation_ai.config import OperationMode, V0_CONFIG
+from simulation_ai.config import OperationMode, V0_CONFIG
 
 
 def static_v0_policy(mapping: ActionMapping, traffic_load: float) -> DecodedAction:
@@ -41,15 +41,11 @@ def main() -> None:
     steps = 20
 
     action_mapping = ActionMapping.from_config(V0_CONFIG.action)
-    traffic_series = TrafficGenerator(
-        scenario,
-        V0_CONFIG.network,
-        seed=seed,
-    ).generate_episode(seed=seed)
+    traffic_series = TrafficGenerator(scenario, seed=seed).generate_episode(seed=seed)
     mobility = MobilityModel(scenario, seed=seed)
-    radio = RadioModel(scenario, V0_CONFIG.network, V0_CONFIG.qos, seed=seed)
+    radio = RadioModel(scenario, V0_CONFIG.network, seed=seed)
     energy = EnergyModel(scenario, V0_CONFIG.energy, V0_CONFIG.reward)
-    reward_fn = V0RewardFunction(V0_CONFIG.reward, V0_CONFIG.qos)
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, scenario)
 
     first_snapshot = traffic_series.get_step(0)
     user_state = mobility.reset(active_count=first_snapshot.ue_count, seed=seed)

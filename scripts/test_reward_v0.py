@@ -19,7 +19,8 @@ for path in (PROJECT_ROOT, SRC_ROOT):
 from simulation_ai.energy import EnergyMetrics
 from simulation_ai.network import NetworkMetrics
 from simulation_ai.reward import V0RewardFunction
-from src.simulation_ai.config import V0_CONFIG
+from simulation_ai.scenarios import load_scenario
+from simulation_ai.config import V0_CONFIG
 
 
 def make_network_metrics(
@@ -67,7 +68,8 @@ def assert_close(actual: float, expected: float) -> None:
 
 
 def main() -> None:
-    reward_fn = V0RewardFunction(V0_CONFIG.reward, V0_CONFIG.qos)
+    scenario = load_scenario("indoor_hotspot")
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, scenario)
 
     clean = reward_fn.evaluate(make_network_metrics(), make_energy_metrics())
     assert_close(clean.energy_saving_term, 0.30)
