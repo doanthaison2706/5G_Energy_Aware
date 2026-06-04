@@ -17,11 +17,11 @@ V0 Reactive Baseline
 - Reward Function
 - Simulator Control Loop
 - Gymnasium Environment
+- Environment Validation
 - Smoke Test
 
 ### Roadmap
 
-- Environment Validation
 - Static Baseline Policies
 - PPO Baseline
 - Oracle Forecast
