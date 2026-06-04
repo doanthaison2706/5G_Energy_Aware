@@ -14,12 +14,35 @@ V0 Reactive Baseline
 - Radio Model
 - Energy Model
 - Action Mapping
+- Reward Function
+- Simulator Control Loop
+- Gymnasium Environment
 - Smoke Test
 
 ### Roadmap
 
-- Reward Function
-- Gymnasium Environment
+- Environment Validation
+- Static Baseline Policies
 - PPO Baseline
 - Oracle Forecast
 - Predictive RL
+
+## Development Workflow
+
+Use `scripts/` for operational scripts, smoke runs, quick debug reports, and
+experiments. Use `tests/` for regression tests that should run in CI.
+
+### Local Debug
+
+```bash
+python3 scripts/debug_v0.py
+```
+
+### Test Suite
+
+```bash
+pytest -v
+```
+
+GitHub Actions runs the pytest suite automatically on every push and pull
+request.

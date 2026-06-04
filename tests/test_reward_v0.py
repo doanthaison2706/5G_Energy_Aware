@@ -1,26 +1,14 @@
-"""Deterministic checks for the V0 reward function.
-
-Run from the repository root:
-    python3 scripts/test_reward_v0.py
-"""
+"""Tests for the V0 reward function."""
 
 from __future__ import annotations
 
 from math import isclose
-from pathlib import Path
-import sys
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SRC_ROOT = PROJECT_ROOT / "src"
-for path in (PROJECT_ROOT, SRC_ROOT):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
+from simulation_ai.config import V0_CONFIG
 from simulation_ai.energy import EnergyMetrics
 from simulation_ai.network import NetworkMetrics
 from simulation_ai.reward import V0RewardFunction
 from simulation_ai.scenarios import load_scenario
-from simulation_ai.config import V0_CONFIG
 
 
 def make_network_metrics(
@@ -62,20 +50,22 @@ def make_energy_metrics(
 
 
 def assert_close(actual: float, expected: float) -> None:
-    assert isclose(actual, expected, rel_tol=1e-9, abs_tol=1e-9), (
-        f"expected {expected}, got {actual}"
-    )
+    assert isclose(actual, expected, rel_tol=1e-9, abs_tol=1e-9)
 
 
-def main() -> None:
-    scenario = load_scenario("indoor_hotspot")
-    reward_fn = V0RewardFunction(V0_CONFIG.reward, scenario)
+def test_clean_operation_reward_is_energy_saving_only() -> None:
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, load_scenario("indoor_hotspot"))
 
     clean = reward_fn.evaluate(make_network_metrics(), make_energy_metrics())
+
     assert_close(clean.energy_saving_term, 0.30)
     assert_close(clean.qos_violation_penalty, 0.0)
     assert_close(clean.switching_penalty, 0.0)
     assert_close(clean.reward, 0.30)
+
+
+def test_qos_violations_are_penalized() -> None:
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, load_scenario("indoor_hotspot"))
 
     qos_bad = reward_fn.evaluate(
         make_network_metrics(
@@ -86,6 +76,7 @@ def main() -> None:
         ),
         make_energy_metrics(),
     )
+
     expected_qos_penalty = 0.20 + 2.00 + 0.50 + 0.20
     expected_reward = 0.30 - 2.0 * expected_qos_penalty
     assert_close(qos_bad.latency_violation, 0.20)
@@ -95,23 +86,24 @@ def main() -> None:
     assert_close(qos_bad.qos_violation_penalty, expected_qos_penalty)
     assert_close(qos_bad.reward, expected_reward)
 
+
+def test_switching_penalty_reduces_reward() -> None:
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, load_scenario("indoor_hotspot"))
+
     switched = reward_fn.evaluate(
         make_network_metrics(),
         make_energy_metrics(switching_penalty=1.5),
     )
+
     assert_close(switched.reward, 0.30 - 0.1 * 1.5)
+
+
+def test_energy_saving_term_is_clipped() -> None:
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, load_scenario("indoor_hotspot"))
 
     clipped_energy = reward_fn.evaluate(
         make_network_metrics(),
         make_energy_metrics(normalized_energy_saving=1.5),
     )
+
     assert_close(clipped_energy.energy_saving_term, 1.0)
-
-    print("reward_v0=pass")
-    print(f"clean_reward={clean.reward:.3f}")
-    print(f"qos_bad_reward={qos_bad.reward:.3f}")
-    print(f"switched_reward={switched.reward:.3f}")
-
-
-if __name__ == "__main__":
-    main()
