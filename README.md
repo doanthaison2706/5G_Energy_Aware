@@ -38,6 +38,15 @@ experiments. Use `tests/` for regression tests that should run in CI.
 python3 scripts/debug_v0.py
 ```
 
+### Static Baselines
+
+```bash
+python3 scripts/run_static_baselines.py
+```
+
+Runs the M8 performance, balanced, green, and traffic-aware rule-based
+baselines for later RL comparison.
+
 ### Test Suite
 
 ```bash
