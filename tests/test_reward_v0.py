@@ -87,6 +87,27 @@ def test_qos_violations_are_penalized() -> None:
     assert_close(qos_bad.reward, expected_reward)
 
 
+def test_severe_outage_qos_penalty_is_capped_but_components_remain_visible() -> None:
+    reward_fn = V0RewardFunction(V0_CONFIG.reward, load_scenario("indoor_hotspot"))
+
+    outage = reward_fn.evaluate(
+        make_network_metrics(
+            latency_ms=5000.0,
+            drop_call_risk=1.0,
+            prb_usage=0.999,
+            cpu_usage=1.0,
+        ),
+        make_energy_metrics(normalized_energy_saving=1.0),
+    )
+
+    assert_close(outage.latency_violation, 49.5)
+    assert_close(outage.drop_call_violation, 99.0)
+    assert_close(outage.prb_usage_violation, 0.99)
+    assert_close(outage.cpu_usage_violation, 1.0)
+    assert_close(outage.qos_violation_penalty, 5.0)
+    assert_close(outage.reward, -9.0)
+
+
 def test_switching_penalty_reduces_reward() -> None:
     reward_fn = V0RewardFunction(V0_CONFIG.reward, load_scenario("indoor_hotspot"))
 

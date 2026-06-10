@@ -143,10 +143,12 @@ text r_t = α × EnergySaving_t - β × QoSViolationPenalty_t - γ × SwitchingP
 Trong đó:
 
 - EnergySaving_t = EnergyBaseline_t - EnergyConsumption_t
-- QoSViolationPenalty_t là tổng phạt khi Latency, DropCallRate, PRBUsage hoặc CPUUsage vượt ngưỡng an toàn.
+- QoSViolationPenalty_t là tổng phạt khi Latency, DropCallRate, PRBUsage hoặc CPUUsage vượt ngưỡng an toàn, được giới hạn tối đa ở `5.0` trước khi đưa vào reward.
 - SwitchingPenalty_t phạt việc thay đổi PowerLevel hoặc OperationMode quá thường xuyên.
 
 *(Lưu ý kỹ thuật: EnergyBaseline_t được định nghĩa là mức năng lượng tiêu thụ tối đa của trạm nếu tại thời điểm t trạm hoạt động ở mức PowerLevel = 1.0 và OperationMode = Performance. Việc đặt baseline ở mức tối đa này đảm bảo mọi hành động cắt giảm công suất hợp lý của Agent đều trả về một giá trị EnergySaving_t dương để làm phần thưởng).*
+
+Latency outage vẫn được ghi nhận ở khoảng `5000 ms` để phục vụ quan sát và đánh giá. Các thành phần vi phạm QoS thô vẫn được log, nhưng tổng QoS penalty dùng trong reward được cap để tránh một outage đơn lẻ tạo reward không bị chặn.
 
 Các biến GridCost_t, CarbonEmission_t và RenewableUtilization_t được ghi nhận ở giai đoạn đánh giá để so sánh các chính sách, nhưng không nằm trong reward của bản v1.
 

@@ -13,7 +13,9 @@ from simulation_ai.training import (
     M91TinyTrainingConfig,
     ReproducibleEpisodeSeed,
     run_m9_1_tiny_training,
+    summarize_m9_1_metrics,
 )
+from scripts.smoke_train_m9_1 import print_result
 
 
 def test_m9_1_default_config_is_tiny_and_cpu_only() -> None:
@@ -107,3 +109,30 @@ def test_m9_1_tiny_training_creates_loadable_artifacts(tmp_path) -> None:
         "qos_violation_penalty",
         "switching_penalty",
     }
+
+    summary = summarize_m9_1_metrics(result.metrics_path)
+    assert summary.rows == result.metrics_rows
+    assert np.isfinite(summary.avg_reward)
+    assert summary.min_reward <= summary.avg_reward <= summary.max_reward
+    assert 1 <= summary.worst_timestep <= result.trained_timesteps
+    assert 0 <= summary.worst_action_index < 33
+    assert summary.unique_actions > 0
+
+
+def test_m9_1_terminal_summary_reports_quality_warnings(tmp_path, capsys) -> None:
+    result = run_m9_1_tiny_training(output_root=tmp_path)
+    summary = summarize_m9_1_metrics(result.metrics_path)
+
+    print_result(result, summary)
+
+    output = capsys.readouterr().out
+    assert "M9.1 result summary" in output
+    assert f"metrics_rows={result.metrics_rows}" in output
+    assert "avg_reward=" in output
+    assert "reward_range=[" in output
+    assert "worst_step=" in output
+    assert "max_latency_ms=" in output
+    assert "negative_reward_steps=" in output
+    assert "qos_violation_steps=" in output
+    assert "result_status=" in output
+    assert "m9_1_pipeline=pass" in output

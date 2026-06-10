@@ -63,6 +63,7 @@ class RewardConfig:
     alpha_energy_saving: float = 1.0
     beta_qos_penalty: float = 2.0
     gamma_switching_penalty: float = 0.1
+    qos_penalty_cap: float = 5.0
     latency_penalty_scale_ms: float = 100.0
     mode_switch_penalty: float = 1.0
     power_switch_penalty: float = 1.0

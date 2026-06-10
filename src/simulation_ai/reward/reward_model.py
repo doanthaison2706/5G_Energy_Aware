@@ -35,6 +35,7 @@ class V0RewardFunction:
         self.alpha = float(self._get_reward("alpha_energy_saving", 1.0))
         self.beta = float(self._get_reward("beta_qos_penalty", 2.0))
         self.gamma = float(self._get_reward("gamma_switching_penalty", 0.1))
+        self.qos_penalty_cap = float(self._get_reward("qos_penalty_cap", 5.0))
         self.latency_scale_ms = float(self._get_reward("latency_penalty_scale_ms", 100.0))
 
         self.latency_threshold_ms = float(self._get_qos("latency_threshold_ms", 50.0))
@@ -73,10 +74,14 @@ class V0RewardFunction:
             max(1.0 - self.cpu_usage_threshold, 1e-6),
         )
         qos_violation_penalty = float(
-            latency_violation
-            + drop_call_violation
-            + prb_usage_violation
-            + cpu_usage_violation
+            np.clip(
+                latency_violation
+                + drop_call_violation
+                + prb_usage_violation
+                + cpu_usage_violation,
+                0.0,
+                self.qos_penalty_cap,
+            )
         )
         switching_penalty = float(max(0.0, energy_metrics.switching_penalty))
         reward = (

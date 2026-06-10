@@ -162,6 +162,34 @@ class M91TrainingResult:
     metrics_rows: int
 
 
+@dataclass(frozen=True)
+class M91MetricsSummary:
+    """Aggregate metrics used to inspect a completed M9.1 tiny run."""
+
+    rows: int
+    avg_reward: float
+    min_reward: float
+    max_reward: float
+    worst_timestep: int
+    worst_action_index: int
+    avg_energy_saving_w: float
+    max_latency_ms: float
+    max_drop_call_risk: float
+    negative_reward_steps: int
+    qos_violation_steps: int
+    unique_actions: int
+
+    @property
+    def has_warnings(self) -> bool:
+        """Return whether the tiny run contains suspicious quality metrics."""
+
+        return (
+            self.negative_reward_steps > 0
+            or self.qos_violation_steps > 0
+            or self.max_drop_call_risk > 0.0
+        )
+
+
 def make_m9_1_training_env(config: M91TinyTrainingConfig) -> VecNormalize:
     """Build the monitored and normalized environment used by tiny PPO."""
 
@@ -232,6 +260,51 @@ def run_m9_1_tiny_training(
         predicted_action=predicted_action,
         trained_timesteps=trained_timesteps,
         metrics_rows=callback.rows_written,
+    )
+
+
+def summarize_m9_1_metrics(metrics_path: str | Path) -> M91MetricsSummary:
+    """Read an M9.1 metrics file and return a compact quality summary."""
+
+    with Path(metrics_path).open(newline="", encoding="utf-8") as metrics_file:
+        rows = list(csv.DictReader(metrics_file))
+    if not rows:
+        raise ValueError("M9.1 metrics file contains no rows")
+
+    rewards = np.asarray([float(row["reward"]) for row in rows], dtype=float)
+    energy_savings = np.asarray(
+        [float(row["energy_saving_w"]) for row in rows],
+        dtype=float,
+    )
+    latencies = np.asarray([float(row["latency_ms"]) for row in rows], dtype=float)
+    drop_call_risks = np.asarray(
+        [float(row["drop_call_risk"]) for row in rows],
+        dtype=float,
+    )
+    qos_penalties = np.asarray(
+        [float(row["qos_violation_penalty"]) for row in rows],
+        dtype=float,
+    )
+    numeric_metrics = np.concatenate(
+        (rewards, energy_savings, latencies, drop_call_risks, qos_penalties)
+    )
+    if not np.all(np.isfinite(numeric_metrics)):
+        raise ValueError("M9.1 metrics summary contains a non-finite value")
+
+    worst_index = int(np.argmin(rewards))
+    return M91MetricsSummary(
+        rows=len(rows),
+        avg_reward=float(np.mean(rewards)),
+        min_reward=float(rewards[worst_index]),
+        max_reward=float(np.max(rewards)),
+        worst_timestep=int(rows[worst_index]["timestep"]),
+        worst_action_index=int(rows[worst_index]["action_index"]),
+        avg_energy_saving_w=float(np.mean(energy_savings)),
+        max_latency_ms=float(np.max(latencies)),
+        max_drop_call_risk=float(np.max(drop_call_risks)),
+        negative_reward_steps=int(np.count_nonzero(rewards < 0.0)),
+        qos_violation_steps=int(np.count_nonzero(qos_penalties > 0.0)),
+        unique_actions=len({int(row["action_index"]) for row in rows}),
     )
 
 
