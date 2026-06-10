@@ -47,6 +47,17 @@ python3 scripts/run_static_baselines.py
 Runs the M8 performance, balanced, green, and traffic-aware rule-based
 baselines for later RL comparison.
 
+### M9.1 Tiny PPO Pipeline
+
+```bash
+python3 scripts/smoke_train_m9_1.py
+```
+
+Runs a CPU-only tiny PPO smoke-train to verify the M9.1 training pipeline,
+artifact generation, checkpoint loading, and inference. This command is capped
+at 256 timesteps and must not be used to evaluate model quality. Full training
+belongs to M9.2 and must run on a remote training machine.
+
 ### Test Suite
 
 ```bash
