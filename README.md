@@ -58,6 +58,24 @@ artifact generation, checkpoint loading, and inference. This command is capped
 at 256 timesteps and must not be used to evaluate model quality. Full training
 belongs to M9.2 and must run on a remote training machine.
 
+### M9.2 Full PPO Training
+
+Validate and inspect the calibration configuration without starting training:
+
+```bash
+python3 scripts/train_m9_2.py
+```
+
+On the remote training machine, explicitly start the full calibration run:
+
+```bash
+python3 scripts/train_m9_2.py --confirm-full-training
+```
+
+The runner writes episode metrics, fixed-seed evaluation metrics, paired
+checkpoints, best artifacts, and final artifacts under `artifacts/m9_2/`. It
+never resumes an existing run automatically.
+
 ### Test Suite
 
 ```bash
