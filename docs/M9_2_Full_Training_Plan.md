@@ -1,5 +1,10 @@
 # M9.2 - Kế hoạch full training PPO
 
+> **Lưu ý phạm vi:** M9.2 đánh giá chất lượng huấn luyện Reactive PPO trên V0
+> path Indoor Hotspot có kiểm soát. Chỉ hoàn thành M9.2 chưa đủ để hoàn thành
+> V0: vẫn cần M10 baseline comparison và tài liệu core limitation. M9.2 cũng
+> không chứng minh multi-scenario support hoặc Viettel-like parity đầy đủ.
+
 ## 1. Mục tiêu
 
 M9.2 tiếp tục pipeline PPO đã được kiểm tra trong M9.1 để train Reactive Agent
@@ -77,7 +82,7 @@ Seed dùng để đánh giá không được xuất hiện trong training.
 - Evaluation seed là một tập cố định dùng để so sánh các checkpoint.
 - Các experiment phải dùng cùng tập evaluation seed để kết quả có thể so sánh.
 
-### 4.2 Chọn checkpoint bằng evaluation
+### 4.2 Chọn checkpoint bằng đánh giá
 
 Không chọn model dựa trên training reward.
 
@@ -118,7 +123,7 @@ trạng thái `VecNormalize` cần dùng.
 Cấu hình experiment
         |
         v
-Training environments
+Các môi trường huấn luyện
   -> quản lý training seed
   -> Monitor
   -> VecNormalize
@@ -131,7 +136,7 @@ Stable-Baselines3 PPO
         +--> Ghi training metrics
         |
         v
-Evaluation environments
+Các môi trường đánh giá
   -> dùng evaluation seed riêng
   -> không cập nhật VecNormalize
         |
@@ -159,7 +164,7 @@ artifacts/m9_2/<experiment_id>/<run_id>/
 
 ## 6. Cấu hình experiment ban đầu
 
-### Calibration run
+### Lần chạy calibration
 
 Calibration run dùng để kiểm tra full training pipeline trước khi tuning:
 
@@ -179,7 +184,7 @@ Calibration run cần xác nhận:
 - Policy không bị collapse sớm.
 - Thời gian chạy và dung lượng artifact phù hợp.
 
-### Tuning run
+### Lần chạy tuning
 
 Chỉ bắt đầu tuning sau khi calibration run hợp lệ.
 
@@ -201,7 +206,7 @@ Reward dùng QoS penalty cap cố định `5.0`. Latency outage khoảng `5000 m
 cap. Với `beta_qos_penalty = 2.0`, reward outage dự kiến nằm khoảng `-10` thay
 vì tạo outlier hàng trăm đơn vị âm.
 
-### Full multi-seed run
+### Lần chạy đầy đủ trên nhiều seed
 
 Cấu hình tốt nhất sau tuning được train trên nhiều seed:
 
@@ -224,14 +229,14 @@ Các giá trị trên là cấu hình khởi đầu và có thể điều chỉn
 - Khai báo rõ training seed, evaluation seed và số environment.
 - Ghi toàn bộ cấu hình vào manifest.
 
-### Bước 2 - Tạo full training runner
+### Bước 2 - Tạo runner huấn luyện đầy đủ
 
 - Tái sử dụng environment factory và seed wrapper từ M9.1.
 - Hỗ trợ nhiều training environment.
 - Khởi tạo PPO bằng cấu hình experiment.
 - Không tự động load model cũ.
 
-### Bước 3 - Thêm checkpoint và evaluation
+### Bước 3 - Thêm checkpoint và đánh giá
 
 - Lưu model và `VecNormalize` định kỳ.
 - Tạo evaluation environment riêng.
@@ -239,21 +244,21 @@ Các giá trị trên là cấu hình khởi đầu và có thể điều chỉn
 - Ghi metrics tổng hợp cho mỗi lần evaluation.
 - Chọn và lưu checkpoint tốt nhất.
 
-### Bước 4 - Chạy calibration
+### Bước 4 - Chạy hiệu chỉnh
 
 - Chạy một experiment nhỏ trên máy train từ xa.
 - Kiểm tra reward, QoS, action distribution và artifact.
 - Xác nhận policy không chỉ học một action cố định không hợp lý.
 - Chỉ tiếp tục tuning khi calibration run hợp lệ.
 
-### Bước 5 - Tuning hyperparameter
+### Bước 5 - Tinh chỉnh hyperparameter
 
 - Chạy một số cấu hình PPO có giới hạn.
 - Dùng cùng evaluation seed cho mọi experiment.
 - Loại cấu hình không ổn định hoặc có QoS xấu.
 - Chọn cấu hình tốt nhất cho full multi-seed run.
 
-### Bước 6 - Train nhiều seed
+### Bước 6 - Huấn luyện trên nhiều seed
 
 - Train cấu hình đã chọn trên ít nhất 5 seed.
 - Tổng hợp reward và metrics giữa các seed.

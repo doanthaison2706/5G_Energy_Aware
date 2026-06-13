@@ -1,205 +1,141 @@
-# PROJECT OVERVIEW
+# Tổng Quan Dự Án
 
-## Project Information
+## Định vị dự án
 
-### Project Name
+**5G Energy Aware** là bản tái triển khai theo từng giai đoạn bằng
+Python/Gymnasium của các hành vi lõi được reverse-engineer từ Viettel Energy
+Saving Challenge, sau đó được mở rộng bằng một lớp nghiên cứu AI độc lập cho
+bài toán vận hành mạng tiết kiệm năng lượng.
 
-Predictive Energy-aware Reinforcement Learning for Sustainable 5G Base Station Operation
+Dự án:
 
-### Project Type
+- Không phải toy simulator được tự nghĩ từ đầu mà không có reference behavior.
+- Không phải wrapper trực tiếp của simulator Viettel.
+- Chưa phải simulator RAN hoàn chỉnh hoặc đạt cấp độ thương mại.
+- Là nền tảng nghiên cứu ưu tiên tái hiện và validate Telecom Core Viettel-like
+  trước khi nghiên cứu các policy AI trên core đó.
 
-Research & Development (R&D)
+`Viettel-like` nghĩa là alignment về hành vi với challenge core được
+reverse-engineer trong phạm vi bằng chứng hiện có. Thuật ngữ này không claim
+tương đương source code, được vendor chứng nhận hoặc tái hiện đầy đủ mọi hành vi.
 
-### Domain
+Ranh giới chính thức giữa Telecom Core, nền tảng Gymnasium và nghiên cứu AI được
+định nghĩa trong `Telecom_Core_Boundary.md`.
 
-- Artificial Intelligence (AI)
-- Reinforcement Learning (RL)
-- Telecommunications (5G Networks)
-- Sustainable Energy Management
+## Mô hình ba lớp
 
-### Author
+### Lớp 1: Tái triển khai Telecom Core Viettel-like
 
-Đoàn Thái Sơn
+Lớp này sở hữu scenario state, traffic, mobility, radio/network KPI, energy,
+telecom behavior liên quan tới reward và simulator transition loop.
 
-### Status
+Ưu tiên hiện tại là alignment core này với Viettel-like behavior trước khi thêm
+RAN realism rộng hơn. Serving cell, persistent association,
+disconnect/reconnect và handover là các target behavior được bổ sung theo từng
+giai đoạn. Một số phép tính nền đã có, nhưng lifecycle hoàn chỉnh chưa được
+triển khai.
 
-Version 1.0 - Initial Draft
+### Lớp 2: Nền tảng kỹ thuật Python/Gymnasium
 
-# Executive Summary
+Lớp này đóng gói Telecom Core thành môi trường nghiên cứu có thể tái lập:
 
-Sự phát triển của mạng 5G mang lại khả năng truyền dữ liệu tốc độ cao và độ trễ thấp, nhưng đồng thời cũng làm gia tăng đáng kể mức tiêu thụ năng lượng của các trạm phát sóng.
+- Implementation bằng Python và NumPy.
+- Gymnasium API.
+- Discrete joint action phục vụ RL.
+- Static policy và pipeline huấn luyện PPO.
+- Test, log, checkpoint, seed và experiment artifact.
 
-Trong thực tế, lưu lượng mạng thay đổi liên tục theo thời gian. Nhiều trạm BTS hoạt động ở công suất cao ngay cả khi tải mạng thấp, gây lãng phí năng lượng. Ngược lại, việc tiết kiệm năng lượng quá mức có thể làm suy giảm chất lượng dịch vụ - QoS khi xuất hiện các đợt tăng tải đột ngột như giờ cao điểm, sự kiện đông người hoặc các phương tiện giao thông công cộng có mật độ người dùng lớn.
+Discrete action và `OperationMode` là abstraction hướng tới RL. Chúng mã hóa
+quyết định trên power-control core, không thay thế hoặc phủ nhận power-control
+behavior bên dưới.
 
-Dự án này nghiên cứu việc ứng dụng Học tăng cường kết hợp với khả năng dự báo tải mạng nhằm xây dựng một cơ chế vận hành BTS thông minh hơn, giúp cân bằng giữa hiệu quả năng lượng và chất lượng dịch vụ.
+### Lớp 3: Phần mở rộng nghiên cứu AI
 
-# Vision
+Đây là đóng góp nghiên cứu độc lập của dự án:
 
-Xây dựng nền tảng nghiên cứu AI phục vụ vận hành mạng viễn thông bền vững. Trong dài hạn, hệ thống hướng tới khả năng hỗ trợ các nhà vận hành mạng đưa ra quyết định tối ưu năng lượng dựa trên trạng thái mạng và dự báo nhu cầu sử dụng trong tương lai.
+- Reactive RL.
+- Oracle Forecast RL.
+- Learned Forecast RL.
+- So sánh với policy vận hành viễn thông truyền thống.
+- Nghiên cứu vận hành mạng bền vững trong tương lai.
 
-# Mission
+## Giai đoạn hiện tại: Validate core và pipeline V0
 
-Thiết kế và đánh giá một hệ thống AI có khả năng:
+V0 không phải simulator cuối cùng. Đây là giai đoạn kiểm soát đầu tiên dùng
+**Indoor Hotspot** để validate simulator core, reward, Gymnasium contract,
+static baseline và PPO pipeline trước khi mở rộng scenario và evaluation.
 
-- Quan sát trạng thái mạng hiện tại.
-- Dự báo biến động tải mạng ngắn hạn.
-- Đánh giá bối cảnh năng lượng.
-- Chủ động điều chỉnh chiến lược vận hành BTS.
-- Cân bằng giữa QoS và hiệu quả năng lượng.
+### Đã triển khai
 
-# Problem Statement
+- Cấu hình Indoor Hotspot và scenario loader có chuẩn hóa.
+- Traffic theo episode được sinh trước và indoor random-walk mobility.
+- Các phép tính radio/KPI vectorized ở mức đơn giản hóa.
+- Chọn serving cell tức thời theo received power mạnh nhất.
+- Energy model, reward, simulator control loop và Gymnasium environment.
+- Mapping 33 action rời rạc: 11 power level x 3 operation mode.
+- Static baseline policy.
+- Pipeline PPO nhỏ M9.1.
+- Full-training runner M9.2 và một calibration run đã hoàn thành.
 
-Các hệ thống quản lý năng lượng BTS truyền thống thường hoạt động theo cơ chế phản ứng (Reactive Control).
+### Đang thực hiện
 
-Điều này dẫn tới hai vấn đề:
+- Tuning M9.2 và huấn luyện PPO độc lập trên nhiều seed.
+- Review hành vi calibration, gồm rủi ro policy gần-static.
+- Alignment Telecom Core V0 với Viettel-like behavior.
 
-1. Lãng phí năng lượng trong các giai đoạn tải thấp.
-2. Khó phản ứng tối ưu trước các đợt tăng tải đột ngột.
+### Dự kiến trong V0
 
-Câu hỏi nghiên cứu chính của dự án là:
+- Hoàn thành M9.2 theo acceptance criteria đã công bố.
+- M10 đánh giá với static baseline và rule-based baseline.
+- Báo cáo đánh giá V0 có thể tái lập và nêu rõ giới hạn.
+- Validate scenario bổ sung trước khi claim multi-scenario.
+- Bổ sung theo giai đoạn serving cell và connection lifecycle Viettel-like.
 
-"Nếu một trạm BTS có khả năng dự báo nhu cầu mạng trong tương lai gần, liệu AI có thể vận hành hiệu quả hơn so với các phương pháp chỉ dựa trên trạng thái hiện tại hay không?"
+### Nghiên cứu tương lai
 
-# Project Objectives
+- V1: Oracle Forecast.
+- V2: Learned Forecast.
+- V3: AI policy so với policy vận hành viễn thông truyền thống.
+- V4: Vận hành mạng bền vững dựa trên AI.
+- Nâng cấp RAN realism rộng hơn sau khi V2/V3 ổn định.
 
-## Objective 1
+## Câu hỏi nghiên cứu
 
-Xây dựng môi trường mô phỏng BTS 5G phục vụ nghiên cứu AI.
+AI sử dụng trạng thái hiện tại và thông tin dự báo có thể vận hành Telecom Core
+tiết kiệm năng lượng Viettel-like hiệu quả hơn policy phản ứng và policy viễn
+thông truyền thống trong khi vẫn giữ constraint QoS hay không?
 
-## Objective 2
+Câu hỏi này được trả lời theo từng giai đoạn. V0 chỉ thiết lập reactive baseline
+và validate nền tảng cho các so sánh sau.
 
-Mô hình hóa bài toán vận hành BTS dưới dạng Reinforcement Learning Environment.
+## Giới hạn phạm vi
 
-## Objective 3
+Repository hiện tại không được mô tả là đã hoàn thành:
 
-Tích hợp thông tin dự báo tải mạng vào quá trình ra quyết định ngay từ phiên bản đầu để so sánh Reactive RL và Predictive RL.
+- Multi-scenario validation hoặc benchmark.
+- Full Viettel behavior parity.
+- Persistent association, disconnect/reconnect hoặc handover.
+- V0 evaluation cuối hoặc bằng chứng PPO vượt static baseline.
+- Oracle Forecast hoặc Learned Forecast agent.
+- Kết luận AI vượt policy viễn thông truyền thống.
+- RAN realism cấp thương mại, Open RAN integration hoặc deployment readiness.
 
-## Objective 4
+## Tiêu chí thành công theo lớp
 
-Đánh giá khả năng cân bằng giữa:
+### Telecom Core
 
-- QoS
-- Energy Consumption
-- Renewable Energy Utilization
-- Carbon Impact
+- Core transition và KPI truy vết được tới Viettel-like reference behavior
+  hoặc được ghi rõ là approximation.
+- Connection và mobility behavior còn thiếu được triển khai, test theo giai đoạn.
 
-## Objective 5
+### Nền tảng kỹ thuật
 
-Xây dựng nguyên mẫu (Prototype) phục vụ nghiên cứu và trình diễn.
+- Gymnasium environment, reward, training, artifact và evaluation có thể tái lập.
+- Claim phân biệt rõ smoke validation, calibration và research evaluation.
 
-## Technical Strategy
+### Nghiên cứu AI
 
-Để giảm rủi ro kỹ thuật và làm rõ tác động của Forecast Module, phiên bản đầu của dự án sẽ đi theo các nguyên tắc sau:
-
-- Action space được rời rạc hóa thay vì giữ mixed action space.
-- Reward giai đoạn đầu được tối giản theo hướng constrained optimization: tối ưu energy saving với ràng buộc QoS rõ ràng.
-- Forecast Module là thành phần chính của thí nghiệm; bản đầu dùng Oracle Forecast trước, sau đó mới thay bằng mô hình học được.
-- Simulator phải vectorized, tuân thủ Gymnasium và được đóng gói bằng Docker để tăng khả năng tái lập.
-- CI/CD cơ bản sẽ chạy smoke test và xuất log mỗi khi thay đổi scenario, reward hoặc action mapping.
-
-# Scope
-
-## In Scope
-
-### Telecommunications
-
-- 5G Base Station
-- Traffic Load
-- PRB Utilization
-- SINR
-- RSRP
-- Latency
-- QoS Metrics
-
-### Energy
-
-- Energy Consumption
-- Solar Energy Context
-- Carbon Intensity
-- Grid Energy Cost
-
-### AI
-
-- Traffic Forecasting
-- Reinforcement Learning
-- PPO/A2C/DQN Evaluation
-
-### Software
-
-- Python Simulator
-- Data Logging
-- Evaluation Dashboard
-
----
-
-## Out of Scope
-
-Các nội dung sau không thuộc phạm vi của phiên bản hiện tại:
-
-- Open RAN
-- Near-RT RIC
-- xApp / rApp
-- Multi-Agent Reinforcement Learning
-- Digital Twin
-- 6G Networks
-- Commercial BTS Deployment
-- Smart Grid Optimization
-- Microgrid Control
-
-# Expected Deliverables
-
-## Research Deliverables
-
-- Literature Review
-- Technical Report
-- Experimental Results
-- Research Paper Draft
-
-## Software Deliverables
-
-- 5G Simulation Environment
-- Traffic Forecasting Module
-- RL Agent
-- Evaluation Framework
-- Monitoring Dashboard
-
-## Documentation Deliverables
-
-- Architecture Documents
-- Environment Specification
-- Experiment Design
-- Project Roadmap
-
-# Success Criteria
-
-Dự án được xem là thành công nếu đạt được các mục tiêu sau:
-
-### Technical
-
-- Simulator hoạt động ổn định và tái lập được trong Docker.
-- RL Agent hội tụ trên action space rời rạc.
-- Hệ thống đánh giá được QoS, Energy KPI và so sánh rõ ràng Predictive RL với Reactive RL.
-
-### Research
-
-- Chứng minh được lợi ích của Predictive RL so với Reactive RL trong cùng một bộ kịch bản.
-- Có kết quả thực nghiệm rõ ràng.
-
-### Engineering
-
-- Code có cấu trúc rõ ràng.
-- Có tài liệu kỹ thuật đầy đủ.
-- Có khả năng mở rộng cho các nghiên cứu tương lai.
-- Có pipeline kiểm thử tự động và log đủ để truy vết khi reward hoặc scenario thay đổi.
-
-# Long-term Direction
-
-Trong tương lai, dự án có thể được mở rộng theo các hướng:
-
-- Open RAN Integration
-- Multi-Agent RL
-- Network Digital Twin
-- AI-powered Telecom Energy Advisor
-- Sustainable 6G Network Operation
-
-Các hướng mở rộng này không nằm trong phạm vi của phiên bản hiện tại.
+- Reactive, Oracle Forecast và Learned Forecast policy được đánh giá trong điều
+  kiện có thể so sánh.
+- Giai đoạn sau so sánh AI với policy viễn thông truyền thống và báo cáo giới
+  hạn trên các scenario đã validate.

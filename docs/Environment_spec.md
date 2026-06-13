@@ -1,204 +1,161 @@
-# 03_ENVIRONMENT_SPEC
+# Đặc Tả Môi Trường
 
-## 1. Purpose
+## 1. Phạm vi
 
-Tài liệu này định nghĩa môi trường Reinforcement Learning cho bài toán:
+Tài liệu này đặc tả Gymnasium environment V0 hiện tại và tách nó khỏi
+observation V1/V2 dự kiến cùng target Telecom Core.
 
-Predictive Energy-aware Reinforcement Learning for Sustainable 5G Base Station Operation
+V0 validate reactive RL pipeline trên Indoor Hotspot. Đây chưa phải simulator
+cuối hoặc environment multi-scenario đã hoàn thành.
 
-Mục tiêu của môi trường là cho phép Agent học cách vận hành trạm 5G sao cho cân bằng giữa:
+## 2. Ranh giới lớp
 
-- Chất lượng dịch vụ viễn thông (QoS)
-- Hiệu quả sử dụng năng lượng
-- Chi phí điện
-- Phát thải carbon
-- Khả năng thích ứng trước biến động tải mạng
+- **Telecom Core Viettel-like** sinh network, energy và reward behavior.
+- **Nền tảng Python/Gymnasium** cung cấp observation và discrete action
+  abstraction.
+- **Lớp nghiên cứu AI** huấn luyện policy trên interface đó.
 
-Phiên bản đầu ưu tiên khả năng so sánh rõ ràng giữa Reactive RL và Predictive RL, nên thiết kế action space và reward được giữ đủ đơn giản để giảm rủi ro mixed action space và reward hacking.
+Discrete action và `OperationMode` là abstraction kỹ thuật RL trên power-control
+core. Chúng không claim hệ thống viễn thông reference cung cấp native action
+interface giống hệt.
 
-
-## 2. MDP Formulation
-
-Bài toán được mô hình hóa dưới dạng một Markov Decision Process (MDP):
+## 3. MDP V0 hiện tại
 
 ```text
-MDP = <S, A, R, γ>
+MDP = <S, A, R, gamma>
 ```
 
-Trong đó:
+### Quan sát
 
-- S: Không gian trạng thái
-- A: Không gian hành động
-- R: Hàm phần thưởng
-- γ: Hệ số chiết khấu phần thưởng tương lai
+V0 cung cấp aggregate observation 11 chiều:
 
-## 3. State Space
+```text
+BaseState_t = [
+  PRBUsage_t,
+  CPUUsage_t,
+  RSRP_t,
+  SINR_t,
+  Latency_t,
+  TrafficLoad_t,
+  DropCallRisk_t,
+  SolarPower_t,
+  TimeOfDay_t,
+  PreviousPowerLevel_t,
+  PreviousOperationMode_t
+]
+```
 
-Tại thời điểm t, trạng thái s_t mô tả tình hình hiện tại của mạng, bối cảnh năng lượng và thông tin dự báo tải.
+Đây là reactive state đã triển khai. State mang tính tổng hợp và chưa chứa
+persistent connection lifecycle state theo từng UE.
 
-BaseState_t = [NetworkState_t, EnergyState_t, PreviousAction_t]
+### Quan sát dự báo dự kiến
 
-V0:
-s_t = BaseState_t
+```text
+V1 State = [BaseState_t, OracleForecastState_t]
+V2 State = [BaseState_t, PredictedForecastState_t]
+```
 
-V1:
-s_t = [BaseState_t, OracleForecastState_t]
+Traffic-series object có thể trả future load window, nhưng forecast-enabled
+environment và agent V1/V2 chưa được triển khai.
 
-V2:
-s_t = [BaseState_t, PredictedForecastState_t]
+### Hành động
 
-## 3.1 Network State
+```text
+a_t in {0, 1, ..., 32}
+ActionIndex = PowerLevelIndex * 3 + OperationModeIndex
+PowerLevel in {0.0, 0.1, ..., 1.0}
+OperationMode in {Performance, Balanced, Green}
+```
 
-Nhóm trạng thái viễn thông mô tả tình trạng vận hành của trạm 5G.
+Hành động hiện tại là global: cùng một decoded power level được truyền tới mọi
+cell. `OperationMode` thay đổi energy-model multiplier và switching cost.
 
-text NetworkState_t = [     PRBUsage_t,     CPUUsage_t,     RSRP_t,     SINR_t,     Latency_t,     TrafficLoad_t,     DropCallRisk_t ] 
+Tham chiếu Viettel Challenge được reverse-engineer dùng continuous power ratio
+theo từng cell. Vì vậy global discrete joint action của V0 là abstraction rõ
+ràng trên bài toán power-control, không phải claim action semantics giống hệt.
 
-Ý nghĩa:
+### Phần thưởng
 
-- PRBUsage_t: Mức sử dụng tài nguyên vô tuyến tại thời điểm t
-- CPUUsage_t: Mức tải xử lý của trạm
-- RSRP_t: Công suất tín hiệu thu được
-- SINR_t: Tỷ số tín hiệu trên nhiễu
-- Latency_t: Độ trễ dịch vụ
-- TrafficLoad_t: Tải mạng hiện tại
-- DropCallRisk_t: Nguy cơ rớt kết nối hoặc suy giảm QoS
+```text
+r_t =
+  alpha * NormalizedEnergySaving_t
+  - beta * CappedQoSViolationPenalty_t
+  - gamma * SwitchingPenalty_t
+```
 
-## 3.2 Forecast State
+Các QoS component đã triển khai gồm latency, drop-call risk, PRB usage và CPU
+usage. Raw component violation vẫn được log trong khi tổng QoS penalty được cap
+để tránh outage reward cliff không bị chặn.
 
-Nhóm trạng thái dự báo giúp Agent có khả năng ra quyết định chủ động.
+Energy saving được đo so với vận hành Performance ở công suất tối đa.
 
-text ForecastState_t = [     PredictedTrafficLoad_{t+1},     PredictedTrafficLoad_{t+2},     ...,     PredictedTrafficLoad_{t+H} ] 
+## 4. Phép tính viễn thông hiện tại
 
-Trong đó H là độ dài cửa sổ dự báo.
+Radio path hiện tại là approximation vectorized đơn giản hóa để validate core và
+RL pipeline:
 
-Ở giai đoạn đầu, ForecastState có thể được xây dựng bằng Oracle Forecast để kiểm tra giả thuyết:
+```text
+TxPower_i = MinTxPower + PowerLevel * (MaxTxPower - MinTxPower)
 
-> Nếu Agent biết trước xu hướng tải mạng, nó có thể vận hành hiệu quả hơn Reactive Agent hay không?
+PathLoss_ij =
+  32.4 + 17.3 log10(distance_ij) + 20 log10(frequency_GHz) + shadowing
 
-Ở các giai đoạn sau, Oracle Forecast có thể được thay bằng mô hình dự báo như LSTM, GRU hoặc Temporal CNN.
+ReceivedPower_ij = 10^(RSRP_ij / 10) * fast_fading_gain
+ServingCell_j = argmax_i ReceivedPower_ij
+SINR_j = ServingPower_j / (Interference_j + ThermalNoise)
+```
 
-## 3.3 Energy State
+Bandwidth được chia đều giữa các UE được chọn cho mỗi serving cell tức thời.
+Sau đó simulator suy ra capacity, PRB usage, latency và drop-call risk.
 
-Nhóm trạng thái năng lượng mô tả bối cảnh vận hành bền vững.
+Các công thức này mô tả implementation hiện tại. Không được dùng để claim
+Viettel parity đầy đủ hoặc 3GPP/RAN realism hoàn chỉnh.
 
-V0/V1 chỉ dùng năng lượng mặt trời và thời điểm trong ngày để giữ state gọn và tập trung vào giả thuyết dự báo tải.
+## 5. Serving cell và vòng đời kết nối
 
-text EnergyState_t = [     SolarPower_t,     TimeOfDay_t ]
+### Đã triển khai
 
-Ý nghĩa:
+- Chọn serving cell tức thời theo received power mạnh nhất.
+- Đếm UE theo cell được chọn ở mỗi step.
+- Drop-call risk từ signal, SINR và serving-cell load condition.
 
-- SolarPower_t: Mức năng lượng mặt trời khả dụng tại thời điểm t
-- TimeOfDay_t: Thông tin thời gian trong ngày, hỗ trợ mô hình hóa chu kỳ tải và năng lượng
+### Chưa triển khai
 
-Trong V2, state năng lượng được mở rộng thêm GridPrice_t và CarbonIntensity_t để phục vụ các nghiên cứu carbon-aware hoặc cost-aware.
+- Persistent serving-cell state qua nhiều step.
+- Attach/association lifecycle rõ ràng.
+- Disconnect và reconnect state transition.
+- Handover trigger, hysteresis, timing và interruption behavior.
 
-## 3.4 Previous Action
+Đây là các target Telecom Core Viettel-like cần được đưa vào và validate theo
+từng giai đoạn.
 
-text PreviousAction_t = [     PowerLevel_{t-1},     OperationModeIndex_{t-1} ] 
+## 6. Trạng thái kịch bản
 
-Thành phần này giúp Agent nhận biết trạng thái vận hành trước đó, hạn chế việc thay đổi công suất hoặc chế độ vận hành quá đột ngột.
+Indoor Hotspot là scenario V0 có kiểm soát. Các cấu hình JSON khác có thể được
+load, nhưng generic traffic/mobility/layout path chưa tạo thành support
+scenario-faithful.
 
-## 4. Action Space
+Multi-scenario support cần scenario-specific behavior, test, baseline và
+evaluation trước khi được claim.
 
-Để tránh mixed action space, phiên bản đầu rời rạc hóa mức công suất và gộp cùng OperationMode thành một action discrete duy nhất.
+## 7. Trạng thái đánh giá
 
-text a_t ∈ {0, 1, 2, ..., 32}
+### Đã triển khai
 
-Mỗi action index ánh xạ tới:
+- Validate Gymnasium interface.
+- Random policy và fixed-policy rollout.
+- Static baseline và rule-based baseline.
+- PPO smoke pipeline.
+- Một calibration run M9.2.
 
-text PowerLevel_t ∈ {0.0, 0.1, 0.2, ..., 1.0}
+### Đang thực hiện
 
-text OperationMode_t ∈ {Performance, Balanced, Green}
+- Tuning M9.2 và independent multi-seed training.
 
-text ActionIndex_t = PowerLevelIndex_t × 3 + ModeIndex_t
+### Dự kiến trong V0
 
-Trong đó:
+- M10 so sánh Reactive PPO với non-learning baseline.
+- Báo cáo V0 evaluation có thể tái lập.
 
-- PowerLevelIndex_t ∈ {0, ..., 10}
-- ModeIndex_t ∈ {0, 1, 2}
-
-OperationMode ảnh hưởng đến cách simulator tính energy và penalty.
-
-Performance:
-- ưu tiên QoS
-- QoS penalty cao
-- energy saving thấp hơn
-
-Balanced:
-- cân bằng QoS và energy
-
-Green:
-- ưu tiên energy saving
-- switching/energy policy nghiêng về tiết kiệm
-- vẫn bị phạt mạnh nếu vi phạm QoS
-
-Thiết kế này giúp policy dùng chung một discrete head ổn định hơn với các thuật toán như PPO hoặc A2C. Nếu cần thử nghiệm sâu hơn, có thể chuyển sang kiến trúc multi-head hoặc parameterized action space ở giai đoạn sau.
-
-## 5. Reward Function
-
-Mục tiêu của Agent là tối đa hóa năng lượng tiết kiệm trong khi không vượt quá các ràng buộc QoS.
-
-text r_t = α × EnergySaving_t - β × QoSViolationPenalty_t - γ × SwitchingPenalty_t 
-
-Trong đó:
-
-- EnergySaving_t = EnergyBaseline_t - EnergyConsumption_t
-- QoSViolationPenalty_t là tổng phạt khi Latency, DropCallRate, PRBUsage hoặc CPUUsage vượt ngưỡng an toàn, được giới hạn tối đa ở `5.0` trước khi đưa vào reward.
-- SwitchingPenalty_t phạt việc thay đổi PowerLevel hoặc OperationMode quá thường xuyên.
-
-*(Lưu ý kỹ thuật: EnergyBaseline_t được định nghĩa là mức năng lượng tiêu thụ tối đa của trạm nếu tại thời điểm t trạm hoạt động ở mức PowerLevel = 1.0 và OperationMode = Performance. Việc đặt baseline ở mức tối đa này đảm bảo mọi hành động cắt giảm công suất hợp lý của Agent đều trả về một giá trị EnergySaving_t dương để làm phần thưởng).*
-
-Latency outage vẫn được ghi nhận ở khoảng `5000 ms` để phục vụ quan sát và đánh giá. Các thành phần vi phạm QoS thô vẫn được log, nhưng tổng QoS penalty dùng trong reward được cap để tránh một outage đơn lẻ tạo reward không bị chặn.
-
-Các biến GridCost_t, CarbonEmission_t và RenewableUtilization_t được ghi nhận ở giai đoạn đánh giá để so sánh các chính sách, nhưng không nằm trong reward của bản v1.
-
-Nếu cần nghiên cứu sâu hơn về carbon-aware control, có thể tách thêm một reward variant riêng thay vì nhồi tất cả thành phần vào cùng một công thức.
-
-## 6. Constraints
-
-Hệ thống bị xem là vi phạm nếu một trong các điều kiện sau xảy ra:
-
-text Latency_t > LatencyThreshold DropCallRate_t > DropCallThreshold PRBUsage_t > PRBThreshold CPUUsage_t > CPUThreshold 
-
-Các ngưỡng cụ thể phụ thuộc vào từng kịch bản mô phỏng.
-
-## 7. Baselines and Variants
-
-Để đánh giá hiệu quả của Agent, hệ thống sẽ so sánh với các baseline sau:
-
-### Static Policy
-
-Trạm vận hành theo công suất cố định hoặc lịch bật/tắt cố định.
-
-### Reactive RL
-
-Agent chỉ sử dụng trạng thái hiện tại, không có ForecastState.
-
-### Predictive RL
-
-Agent sử dụng trạng thái hiện tại kết hợp với ForecastState.
-
-### Predictive Energy-aware RL
-
-Agent sử dụng cả:
-
-- Network State
-- Forecast State
-- Energy State
-
-và đưa ra hành động rời rạc [PowerLevel, OperationMode] để cân bằng giữa QoS và hiệu quả năng lượng.
-
-### Constrained RL
-
-Biến thể tối ưu hóa năng lượng dưới các ràng buộc QoS cứng, dùng để kiểm tra xem reward tối giản có giúp ổn định huấn luyện tốt hơn hay không.
-
-## 8. Design Notes
-
-Phiên bản đầu tiên của môi trường ưu tiên tính nhất quán và khả năng nghiên cứu hơn độ chính xác thương mại.
-
-Mục tiêu không phải là tái tạo hoàn toàn hệ thống BTS thực tế, mà là xây dựng một môi trường đủ hợp lý để đánh giá chính sách AI trong bài toán vận hành năng lượng bền vững cho mạng 5G.
-
-- Environment phải tuân thủ Gymnasium API.
-- Các phép tính radio và QoS nên được vectorized bằng NumPy để giảm chi phí huấn luyện.
-- Toàn bộ experiment nên chạy được trong Docker và xuất log cùng seed để tái lập kết quả.
-- CI cơ bản nên kiểm tra shape của observation, action mapping và khả năng reset/step của môi trường.
+Chưa có bằng chứng hiện tại cho claim PPO vượt baseline hoặc tổng quát hóa qua
+nhiều scenario.

@@ -1,5 +1,9 @@
 # M9.1 - Kế hoạch xây dựng pipeline train PPO
 
+> **Lưu ý phạm vi:** M9.1 validate pipeline PPO của Lớp 2 trên V0 path Indoor
+> Hotspot có kiểm soát. M9.1 không chứng minh Viettel-like core parity cuối
+> cùng, multi-scenario support, chất lượng model hoặc V0 đã hoàn thành.
+
 ## 1. Mục tiêu
 
 M9.1 xây dựng và kiểm tra pipeline train PPO cho Reactive Agent V0.
@@ -55,7 +59,7 @@ máy train từ xa.
 
 Trong thư mục `src/legacy` có hai cách train khác nhau.
 
-### 3.1 Pipeline dùng Stable-Baselines3
+### 3.1 Quy trình dùng Stable-Baselines3
 
 File `src/legacy/train.py` dùng Stable-Baselines3 PPO theo luồng:
 
@@ -77,7 +81,7 @@ TelecomEnv
 Tuy nhiên, cách triển khai cũ cần được cải tiến để dễ kiểm tra và dễ tái lập kết
 quả hơn.
 
-### 3.2 Pipeline PPO tự viết
+### 3.2 Quy trình PPO tự viết
 
 Các file `src/legacy/main.py` và `src/legacy/rl_agent.py` thử tự xây dựng PPO
 bằng PyTorch.
@@ -203,7 +207,7 @@ cũng phải load lại trạng thái này.
 Cấu hình tiny train
         |
         v
-Training environment factory
+Factory môi trường huấn luyện
   V0GymEnv
   -> quản lý episode seed
   -> Monitor
@@ -284,7 +288,7 @@ Tiny train phải:
 - Tách cấu hình tiny khỏi cấu hình full train trong tương lai.
 - Chỉ cho phép chạy tiny profile trong M9.1.
 
-### Bước 2 - Tạo training environment factory
+### Bước 2 - Tạo factory môi trường huấn luyện
 
 - Tạo `V0GymEnv` bằng factory hiện tại.
 - Thêm cách quản lý episode seed dành cho training.
@@ -292,7 +296,7 @@ Tiny train phải:
 - Bọc vectorized environment bằng `VecNormalize`.
 - Không thay đổi observation và action contract hiện tại.
 
-### Bước 3 - Tạo PPO training runner
+### Bước 3 - Tạo runner huấn luyện PPO
 
 - Khởi tạo Stable-Baselines3 PPO từ cấu hình tiny.
 - Truyền seed rõ ràng cho PPO.

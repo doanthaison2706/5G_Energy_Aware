@@ -1,36 +1,49 @@
-# Problem Statement
+# Phát Biểu Bài Toán
 
-## Background 
+## Bối cảnh
 
-Hiện nay, các hệ thống quản lý năng lượng của các trạm phát sóng BTS trong mạng viễn thông chủ yếu hoạt động theo cơ chế phản ứng. Điều này có nghĩa là các BTS thường duy trì hoạt động ở công suất cao ngay cả khi lưu lượng mạng thấp, dẫn đến lãng phí năng lượng. Ngược lại, khi xuất hiện các đợt tăng tải đột ngột như giờ cao điểm hoặc sự kiện đông người, các BTS có thể không phản ứng kịp thời để đảm bảo chất lượng dịch vụ.
+Vận hành tiết kiệm năng lượng trong mạng di động phải giảm tiêu thụ điện mà
+không gây suy giảm QoS vượt ngưỡng chấp nhận. Viettel Energy Saving Challenge
+cung cấp reference behavior để Telecom Core của dự án được reverse-engineer và
+tái triển khai bằng Python.
 
-## Problem Statement
+Dự án không bắt đầu bằng cách tự nghĩ một simulator viễn thông mới. Dự án ưu
+tiên xây dựng và validate Viettel-like core, đóng gói core qua Gymnasium, sau đó
+dùng nền tảng này để nghiên cứu điều khiển bằng AI.
 
-Nếu trạm BTS luôn hoạt động với mức công suất cao năng lượng sẽ bị lãng phí trong các giai đoạn tải thấp. Ngược lại, nếu trạm BTS tiết kiệm năng lượng quá mức, nó có thể không đáp ứng được nhu cầu mạng khi có sự tăng tải đột ngột, dẫn đến suy giảm chất lượng dịch vụ.
+## Bài toán kỹ thuật
 
-## Research Question
+Bài toán trước mắt là xây dựng môi trường Python/Gymnasium có thể tái lập, trong
+đó core transition, tác động của power control, tín hiệu QoS và reward behavior
+được alignment đủ tốt với Viettel Challenge behavior đã reverse-engineer để
+phục vụ thí nghiệm AI có kiểm soát.
 
-Câu hỏi nghiên cứu chính của dự án là:
+V0 xử lý bài toán này trước trên Indoor Hotspot. Indoor Hotspot là scenario
+validate có kiểm soát, không phải phạm vi cuối cùng.
 
-"Nếu một trạm BTS có khả năng dự báo nhu cầu mạng trong tương lai gần, liệu AI có thể vận hành hiệu quả hơn so với các phương pháp chỉ dựa trên trạng thái hiện tại hay không?"
+## Bài toán nghiên cứu
 
-## Research Hypothesis
+Sau khi core và evaluation pipeline ổn định, dự án đặt câu hỏi:
 
-Nếu Agent được cung cấp dự báo tải ngắn hạn và được huấn luyện trên action space rời rạc với reward tối giản, nó sẽ đạt cân bằng QoS và năng lượng tốt hơn so với Agent chỉ phản ứng theo trạng thái hiện tại.
+> AI có thông tin dự báo có thể vận hành Telecom Core tiết kiệm năng lượng
+> Viettel-like tốt hơn reactive AI và policy viễn thông truyền thống trong khi
+> vẫn duy trì QoS hay không?
 
-## Goal 
+## Giả thuyết theo giai đoạn
 
-Mục tiêu của dự án là thiết kế và đánh giá một hệ thống AI có khả năng quan sát trạng thái mạng hiện tại, dự báo biến động tải mạng ngắn hạn, đánh giá bối cảnh năng lượng và chủ động điều chỉnh chiến lược vận hành BTS để cân bằng giữa chất lượng dịch vụ và hiệu quả năng lượng. Trong giai đoạn đầu, hệ thống cần làm rõ tác động riêng của Forecast Module thay vì trộn quá nhiều ý tưởng tối ưu cùng lúc.
+- **V0, Reactive RL:** reactive policy có thể được train và đánh giá có thể tái
+  lập trên scenario đầu tiên đã validate.
+- **V1, Oracle Forecast:** thông tin traffic tương lai hoàn hảo giúp cô lập giá
+  trị của quyết định có dự báo.
+- **V2, Learned Forecast:** lợi ích hữu ích vẫn còn khi thay Oracle Forecast
+  bằng forecast model có sai số.
+- **V3, Policy Benchmark:** AI policy có thể được so sánh công bằng với policy
+  vận hành viễn thông truyền thống.
+- **V4, Vận hành bền vững:** AI có thể đồng thời cân nhắc QoS, energy,
+  renewable, carbon và cost.
 
-## Success Criteria 
+## Ranh giới bằng chứng hiện tại
 
-Dự án sẽ được xem là thành công nếu hệ thống AI có thể:
-
-- Cải thiện hiệu quả năng lượng của BTS trong các giai đoạn tải thấp.
-- Duy trì hoặc cải thiện chất lượng dịch vụ trong các đợt tăng tải đột ngột.
-- Ở V1, chứng minh thông tin dự báo có ích thông qua Oracle Forecast.
-- Ở V2, đánh giá mô hình dự báo học được như LSTM/GRU.
-- Có khả năng tích hợp thông tin dự báo tải mạng vào quá trình ra quyết định vận hành BTS.
-- Có khả năng cân bằng giữa QoS và hiệu quả năng lượng một cách hiệu quả.
-- Có thể tái lập kết quả qua nhiều seed và nhiều lần chạy trong cùng một môi trường Docker.
-
+Repository hiện mới cung cấp bằng chứng cho pipeline V0 và một calibration run.
+Chưa có bằng chứng rằng Reactive PPO vượt static baseline, forecast cải thiện
+vận hành hoặc kết quả tổng quát hóa qua nhiều scenario.

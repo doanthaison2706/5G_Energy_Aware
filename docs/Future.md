@@ -1,155 +1,68 @@
-# Future Research Directions
+# Nghiên Cứu Tương Lai
 
-## Purpose
+## Ranh giới phạm vi
 
-Các hướng nghiên cứu dưới đây không thuộc phạm vi của phiên bản hiện tại.
+Tài liệu này ghi nhận công việc sau giai đoạn validate V0 hiện tại. Nội dung ở
+đây không mô tả capability đã triển khai.
 
-Mục đích của phần này là ghi nhận các cơ hội nghiên cứu dài hạn được xây dựng trên nền tảng của V0, V1 và V2.
+## V1: Oracle Forecast
 
----
+Dùng thông tin traffic ngắn hạn hoàn hảo để cô lập giá trị của forecast-aware
+control trên cùng Telecom Core, reward và evaluation protocol như V0.
 
-# V3 — AI-based Network Operation Benchmark
+## V2: Learned Forecast
 
-## Motivation
+Thay Oracle Forecast bằng learned forecast, định lượng prediction error và đo
+ảnh hưởng của sai số tới chất lượng, độ bền vững của policy.
 
-Sau khi hoàn thành V2, câu hỏi nghiên cứu ban đầu:
+## V3: AI so với policy vận hành viễn thông truyền thống
 
-> Forecast có giúp Reinforcement Learning vận hành BTS hiệu quả hơn hay không?
+### Câu hỏi nghiên cứu
 
-đã được trả lời.
+AI-based control có thể vượt policy vận hành viễn thông truyền thống trong bài
+toán energy-aware operation trên các scenario Viettel-like đã validate không?
 
-Bước tiếp theo là đánh giá giá trị thực tế của AI so với các phương pháp vận hành truyền thống.
+### Policy ứng viên
 
----
+- Static policy Performance, Balanced và Green.
+- Rule-based telecom operation policy.
+- Reactive RL.
+- Oracle Forecast RL.
+- Learned Forecast RL.
 
-## Research Question
+### Yêu cầu đánh giá
 
-Can AI-based control outperform traditional telecom operation policies for energy-aware 5G network management?
+- Telecom behavior riêng theo scenario đã được validate.
+- Independent training seed và fixed evaluation seed.
+- Metric energy, QoS, stability, switching và fairness.
+- Phân tích rõ hành vi policy gần-static.
 
----
+Multi-scenario benchmark chỉ thuộc giai đoạn này sau khi multi-scenario core đã
+được triển khai và validate.
 
-## Scope
+## V4: Vận hành mạng bền vững dựa trên AI
 
-### Baselines
+### Câu hỏi nghiên cứu
 
-- Performance Policy
-- Balanced Policy
-- Green Policy
-- Rule-based Telecom Policy
+AI có thể đồng thời tối ưu network operation và sustainable energy usage trong
+khi giữ QoS viễn thông không?
 
-### AI Policies
+### Phần mở rộng ứng viên
 
-- Reactive RL
-- Predictive RL (Oracle Forecast)
-- Predictive RL (Learned Forecast)
+- Renewable generation và forecasting.
+- Tương tác battery và grid.
+- Carbon intensity và dynamic electricity pricing.
+- Quyết định với horizon dài hơn.
 
-### Evaluation
+## Nâng cấp RAN realism về sau
 
-- Multi-scenario Benchmark
-- Indoor Hotspot
-- Dense Urban
-- Rural
-- High Speed Rail
-- Metro
+RAN realism rộng hơn nên được thêm dần sau khi V2/V3 ổn định:
 
-### Metrics
+- Topology và mobility riêng theo scenario phong phú hơn.
+- Propagation và interference chi tiết hơn.
+- Scheduler và resource-allocation behavior.
+- Connection và handover realism ngoài phạm vi Viettel-like core.
+- Khả năng Open RAN hoặc digital-twin integration.
 
-- Energy Consumption
-- Energy Saving
-- QoS Violation Rate
-- Latency
-- Drop Rate
-- Policy Stability
-- Fairness
-
----
-
-## Expected Contribution
-
-- Đánh giá giá trị thực tế của AI trong vận hành mạng.
-- Xác định các điều kiện mà AI thực sự vượt trội so với các chính sách truyền thống.
-- Phân tích khả năng tổng quát hóa của chính sách AI trên nhiều kịch bản mạng.
-
----
-
-# V4 — Sustainable AI-driven Network Operation
-
-## Motivation
-
-Tiết kiệm năng lượng chỉ là bước đầu.
-
-Trong dài hạn, vận hành mạng viễn thông cần cân bằng đồng thời:
-
-- QoS
-- Energy Efficiency
-- Renewable Energy Usage
-- Carbon Emission
-- Electricity Cost
-
----
-
-## Research Question
-
-Can AI jointly optimize network operation and sustainable energy usage?
-
----
-
-## Scope
-
-### Telecom Context
-
-- Traffic Demand
-- Mobility Events
-- QoS Constraints
-- Multi-scenario Evaluation
-
-### Energy Context
-
-- Solar Generation
-- Battery Storage
-- Grid Electricity
-- Carbon Intensity
-- Dynamic Electricity Pricing
-
-### AI Components
-
-- Traffic Forecasting
-- Renewable Forecasting
-- Reinforcement Learning
-- Long-horizon Decision Making
-
----
-
-## Potential Objectives
-
-- Giảm tổng năng lượng tiêu thụ.
-- Tăng tỷ lệ sử dụng năng lượng tái tạo.
-- Giảm phát thải carbon.
-- Giảm chi phí vận hành điện năng.
-- Duy trì QoS trong điều kiện tải biến động.
-
----
-
-## Long-term Vision
-
-Xây dựng nền tảng nghiên cứu giao thoa giữa:
-
-- Artificial Intelligence
-- Telecommunications
-- Sustainable Energy Systems
-
-hướng tới các bài toán vận hành hạ tầng thông minh và bền vững.
-
----
-
-## Notes
-
-V3 và V4 là các hướng nghiên cứu dài hạn.
-
-Không thuộc phạm vi của:
-
-- V0 Reactive Baseline
-- V1 Oracle Forecast
-- V2 Learned Forecast
-
-Mọi đánh giá học thuật của phiên bản hiện tại chỉ dựa trên V0–V2.
+Các phần mở rộng không được làm mất baseline Viettel-like core ban đầu hoặc làm
+mất hiệu lực so sánh cũ mà không có migration study.

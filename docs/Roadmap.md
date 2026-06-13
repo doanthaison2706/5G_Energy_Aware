@@ -1,153 +1,86 @@
-# 07_ROADMAP
+# Lộ Trình Dự Án
 
-## Project Goal
+## Quy tắc lộ trình
 
-Xây dựng hệ thống Predictive Energy-aware Reinforcement Learning giúp vận hành trạm 5G hiệu quả hơn về năng lượng trong khi vẫn đảm bảo QoS.
+- Ưu tiên alignment và validate Telecom Core Viettel-like.
+- Tách milestone nền tảng kỹ thuật khỏi kết quả nghiên cứu AI.
+- Xem Indoor Hotspot là scenario kiểm soát đầu tiên, không phải phạm vi cuối.
+- Không claim multi-scenario trước khi có behavior, test và evaluation.
+- Trì hoãn RAN realism rộng tới khi V2/V3 ổn định, trừ khi cần sửa một mismatch
+  Viettel-like core.
 
----
+## V0: Validate Reactive Core và pipeline
 
-# Version Plan
+**Mục tiêu:** validate Viettel-like core path đầu tiên, reward, Gymnasium API,
+static baseline, Reactive PPO pipeline và phương pháp evaluation trên Indoor
+Hotspot.
 
-## V0 — Reactive Baseline
+### Đã triển khai
 
-### Objective
+- Core simulator module và control loop.
+- Gymnasium environment Indoor Hotspot.
+- Discrete joint power/mode action abstraction.
+- Static baseline và rule-based baseline.
+- PPO pipeline nhỏ M9.1.
+- M9.2 runner và một calibration run.
 
-Xây dựng simulator cơ bản và baseline phản ứng theo trạng thái hiện tại.
+### Đang thực hiện
 
-### Scope
+- Tuning M9.2 và independent multi-seed training.
+- Telecom Core alignment và audit tài liệu.
 
-- Scenario Configuration
-- Traffic Generator
-- 5G Simulation Environment
-- Energy Model
-- Static Policy
-- Reactive RL Agent
+### Dự kiến trong V0
 
-### State
+- M10 so sánh với static policy và rule-based policy.
+- Báo cáo V0 evaluation có thể tái lập.
+- Validate scenario bổ sung trước mọi claim multi-scenario.
+- Bổ sung theo giai đoạn serving cell, association, disconnect/reconnect và
+  handover Viettel-like còn thiếu.
 
-text Network State + [SolarPower_t, TimeOfDay_t]
+**Cổng hoàn thành V0:** V0 chỉ hoàn thành sau khi đạt tiêu chí M9.2, hoàn thành
+M10 evaluation và có tài liệu bằng chứng. Calibration run thành công không đồng
+nghĩa V0 hoàn thành.
 
-### Forecast
+## V1: Predictive RL với Oracle Forecast
 
-Không sử dụng forecast.
+**Mục tiêu:** cô lập việc thông tin traffic ngắn hạn hoàn hảo có cải thiện quyết
+định trên cùng core và evaluation protocol đã validate hay không.
 
-### Action
+Công việc dự kiến:
 
-text ActionIndex / Discrete Joint Action [PowerLevel, OperationMode]
+- Oracle Forecast observation.
+- Huấn luyện predictive policy.
+- So sánh có kiểm soát với Reactive RL V0.
 
-### Success Criteria
+## V2: Predictive RL với Learned Forecast
 
-- Simulator chạy ổn định
-- Baseline hoạt động được
-- Reactive RL train được
-- Có log QoS và Energy
+**Mục tiêu:** thay Oracle Forecast bằng prediction được học và định lượng ảnh
+hưởng của forecast error.
 
----
+Công việc dự kiến:
 
-## V1 — Predictive RL with Oracle Forecast
+- Forecast dataset và split tránh data leakage.
+- Learned forecasting model.
+- Phân tích forecast error và policy robustness.
+- Evaluation có thể so sánh với V0 và V1.
 
-### Objective
+V0-V2 ưu tiên làm lớp nghiên cứu AI ổn định trên Telecom Core đáng tin cậy.
 
-Kiểm chứng giả thuyết:
+## V3: AI so với policy vận hành viễn thông truyền thống
 
-> Nếu Agent biết trước tải mạng trong tương lai gần, nó có thể vận hành hiệu quả hơn Reactive Agent hay không?
+**Mục tiêu:** đánh giá Reactive RL, Oracle Forecast RL và Learned Forecast RL
+so với policy vận hành viễn thông truyền thống.
 
-### Scope
+Đây là giai đoạn phù hợp để đưa ra claim rộng hơn về giá trị policy, nhưng chỉ
+dùng các scenario và telecom behavior đã validate.
 
-- Oracle Forecast
-- Forecast State
-- Predictive RL Agent
-- So sánh với V0
+## V4: Vận hành mạng bền vững dựa trên AI
 
-### State
+**Mục tiêu:** mở rộng policy objective sang renewable usage, carbon, electricity
+cost và quyết định bền vững dài hạn trong khi giữ QoS.
 
-text Network State + [SolarPower_t, TimeOfDay_t] + Oracle Forecast State
+## RAN realism sau V2/V3
 
-### Forecast
-
-Oracle Forecast lấy trực tiếp traffic tương lai từ simulator.
-
-### Action
-
-text ActionIndex / Discrete Joint Action [PowerLevel, OperationMode]
-
-### Success Criteria
-
-- Predictive RL tốt hơn Reactive RL trong kịch bản tải biến động
-- Giảm QoS violation
-- Giảm hoặc giữ ổn định Energy Consumption
-
----
-
-## V2 — Predictive RL with Learned Forecast
-
-### Objective
-
-Thay Oracle Forecast bằng mô hình dự báo thực tế.
-
-### Scope
-
-- Forecast Model
-- LSTM / GRU / Temporal CNN
-- Predictive RL with Forecast Error
-- So sánh với V1
-
-### State
-
-text Network State + [SolarPower_t, GridPrice_t, CarbonIntensity_t, TimeOfDay_t] + Predicted Forecast State
-
-### Forecast
-
-Dự báo tải mạng bằng mô hình học máy.
-
-### Action
-
-text ActionIndex / Discrete Joint Action [PowerLevel, OperationMode]
-
-### Success Criteria
-
-- Forecast Model đạt sai số chấp nhận được
-- Hiệu năng V2 gần với V1
-- Phân tích được ảnh hưởng của Forecast Error tới RL Agent
-
----
-
-## V3 — Research Prototype
-
-### Objective
-
-Đóng gói kết quả nghiên cứu thành prototype có thể trình diễn.
-
-### Scope
-
-- Experiment Logging
-- Result Visualization
-- Dashboard
-- Report / Paper Draft
-
-### Success Criteria
-
-- Có thể chạy lại thí nghiệm
-- Có biểu đồ so sánh V0, V1, V2
-- Có dashboard hoặc notebook trình diễn kết quả
-
----
-
-# Current Priority
-
-Tập trung hoàn thành:
-
-text V0 → V1 
-
-Chưa triển khai V2 hoặc V3 cho đến khi V0 và V1 có kết quả ổn định.
-
----
-
-# Out of Scope for V1
-
-- Open RAN
-- Multi-Agent RL
-- Digital Twin
-- 6G
-- Real BTS Deployment
-- Commercial-grade simulator
+Sau khi lớp AI và policy benchmark ổn định, Telecom Core có thể được nâng cấp
+dần về RAN realism rộng hơn. Các nâng cấp phải giữ traceability với baseline
+Viettel-like core và ghi rõ assumption thay đổi.

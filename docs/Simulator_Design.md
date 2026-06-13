@@ -1,159 +1,114 @@
-# 04_SIMULATOR_DESIGN
+# Thiết Kế Bộ Mô Phỏng
 
-## Purpose
+## Mục đích và định vị
 
-Simulator được xây dựng nhằm tạo môi trường nghiên cứu cho Reinforcement Learning Agent trong bài toán vận hành trạm 5G theo hướng tiết kiệm năng lượng và đảm bảo QoS.
+Bộ mô phỏng là bản tái triển khai bằng Python theo từng giai đoạn của Viettel-like
+energy-saving challenge behavior. Đây là Telecom Core nằm dưới Gymnasium và các
+lớp AI.
 
-Simulator không nhằm tái tạo hoàn toàn mạng thương mại mà tập trung vào các mối quan hệ chính giữa traffic, forecast, quyết định vận hành và các KPI mạng. Thiết kế phải đủ đơn giản để vector hóa bằng NumPy, chạy ổn định theo API Gymnasium và hỗ trợ so sánh Reactive RL với Predictive RL.
+Bộ mô phỏng không phải wrapper trực tiếp của simulator Viettel. Implementation V0
+hiện tại cũng chưa phải simulator RAN cuối cùng. V0 dùng Indoor Hotspot để
+validate core behavior, reward, API và training trước khi mở rộng scenario.
 
-text Scenario Configuration -> Traffic Generation -> Forecast Module -> RL Decision -> Environment Update -> QoS & Energy Evaluation 
+## Luồng V0 hiện tại
 
----
+```text
+Cấu hình Indoor Hotspot
+  -> traffic được sinh trước
+  -> UE mobility
+  -> đánh giá radio/KPI
+  -> đánh giá energy
+  -> reward
+  -> observation và Gymnasium transition
+```
 
-## Core Entities
+## Hành vi lõi đã triển khai
 
-### Base Station (BTS)
+### Kịch bản và traffic
 
-Mỗi BTS bao gồm:
+- Scenario JSON được chuẩn hóa vào simulator contract.
+- Toàn bộ traffic time series được sinh khi reset episode.
+- Indoor Hotspot có traffic pattern riêng.
+- Cấu hình ngoài Indoor hiện dùng generic fallback và chưa phải implementation
+  multi-scenario đã validate.
 
-- Tx Power
-- Power Level
-- Operation Mode
-- Energy Consumption
+### Di chuyển UE
 
-### Forecast Module
+- UE active dùng random-walk mobility trong boundary.
+- Layout generator hiện dùng grid tổng quát.
+- Mobility và topology riêng theo scenario chưa hoàn chỉnh.
 
-Mô-đun dự báo được dùng để tạo ra tín hiệu dự báo tải ngắn hạn cho Agent.
+### Radio và trạng thái kết nối
 
-Nó bao gồm:
+Radio model vectorized hiện tính RSRP, received power, SINR, equal bandwidth
+sharing, capacity, PRB usage, latency và drop-call risk ở mức đơn giản hóa.
 
-- History Window
-- Forecast Horizon
-- Predicted Traffic Load
+Mỗi step chọn serving cell theo received power mạnh nhất. Đây là phép tính tức
+thời, chưa phải association lifecycle có trạng thái.
 
-### User Equipment (UE)
+### Năng lượng và reward
 
-Mỗi UE được mô tả bởi:
+- Power consumption gồm base power và dynamic power phụ thuộc tải.
+- Energy saving được đo so với mức vận hành Performance ở công suất tối đa.
+- Reward bằng normalized energy saving trừ QoS penalty có cap và switching
+  penalty.
+- Solar, grid, cost và carbon hiện là context/logging metric; V0 chưa thiết lập
+  kết quả vận hành bền vững.
 
-- Position
-- Mobility State
-- Traffic Demand
+### Abstraction action cho RL
 
-### Environment
+Môi trường V0 cung cấp 33 action:
 
-Môi trường chứa:
+```text
+11 PowerLevel x 3 OperationMode
+```
 
-- Traffic Pattern
-- Mobility Events
-- Solar Context
-- Grid Context
-- Forecast State
+Joint discrete action hỗ trợ thí nghiệm PPO ổn định. `OperationMode` điều chỉnh
+energy model hiện tại; nó không thay thế power-control core hoặc thiết lập một
+vendor operation-mode model.
 
----
+## Backlog đồng bộ Telecom Core
 
-## Simulation Flow
+Các target Viettel-like behavior cần được thêm và validate theo giai đoạn:
 
-text Scenario Configuration -> Traffic Generation -> Forecast State Update -> RL Decision -> Power Adjustment -> QoS Evaluation -> Energy Evaluation 
+- Persistent serving-cell state.
+- Association và re-association behavior.
+- Disconnect và reconnect transition.
+- Handover trigger, hysteresis, timing và penalty.
+- Topology, traffic, mobility và radio behavior riêng theo scenario.
 
----
+Các behavior này cần được ưu tiên trước claim RAN realism rộng. RAN realism nâng
+cao như scheduler, propagation, beamforming và vendor-specific behavior nên đặt
+sau khi V2/V3 ổn định, trừ khi cần để sửa một mismatch Viettel-like core đã biết.
 
-## Network Model
+### Khoảng cách chính giữa tham chiếu và implementation
 
-Simulator tính toán các chỉ số mạng chính bằng các phép toán vectorized:
+| Hành vi tham chiếu của Viettel Challenge | Python V0 hiện tại |
+|---|---|
+| Continuous power ratio theo từng cell | Một global discrete power/mode action |
+| Action ảnh hưởng behavior về sau theo timing reference | Transition hiện áp dụng decoded action trong cùng step |
+| Persistent serving cell cùng reconnect/disconnect/handover | Chọn strongest-power tức thời |
+| Challenge behavior riêng theo scenario | Indoor Hotspot path riêng và generic fallback |
 
-- RSRP
-- SINR
-- Capacity
-- PRB Usage
-- CPU Usage
-- Latency
-- Drop Call Risk
+Discrete interface V0 là lựa chọn có chủ đích để validate RL, nhưng alignment
+sau này phải ghi rõ cách abstraction này giữ lại hoặc thay đổi bài toán
+power-control reference.
 
-Các mô hình được xây dựng theo hướng đơn giản hóa từ tài liệu 3GPP và các nghiên cứu học thuật.
+## Trạng thái kịch bản
 
----
+| Khả năng scenario | Trạng thái |
+|---|---|
+| Indoor Hotspot core path | Đã triển khai và dùng để validate V0 |
+| Final evaluation Indoor Hotspot | Dự kiến trong V0 |
+| Đọc thêm scenario JSON | Có, nhưng chưa đủ để claim support |
+| Multi-scenario core đã validate | Dự kiến |
+| Multi-scenario benchmark | Nghiên cứu/evaluation tương lai |
 
-## Energy Model
+## Những điều chưa được claim
 
-Năng lượng tiêu thụ của BTS gồm:
+Bộ mô phỏng hiện tại không được mô tả là:
 
-text Energy Consumption = Base Power + Dynamic Power 
-
-Trong đó:
-
-- Base Power: công suất nền của trạm
-- Dynamic Power: công suất phụ thuộc vào mức phát sóng và tải mạng
-
-Simulator đồng thời theo dõi:
-
-- Solar Power Available
-- Grid Energy Usage
-- Carbon Emission
-
----
-
-## Supported Scenarios
-
-Phiên bản đầu hỗ trợ:
-
-- Indoor Hotspot
-- Dense Urban
-- Rural
-- High Speed Rail
-- Metro
-
-Các kịch bản được định nghĩa thông qua file cấu hình riêng.
-
----
-
-## Design Assumptions
-
-- Tập trung vào nghiên cứu RL và Energy Management.
-- Không mô phỏng đầy đủ scheduler, beamforming hoặc vendor-specific optimization.
-- Ưu tiên tính nhất quán và khả năng mở rộng hơn độ chính xác thương mại.
-- Action space được mã hóa dưới dạng discrete joint action để tránh mixed action space.
-- Simulator phải tuân thủ Gymnasium API và được đóng gói trong Docker để tái lập kết quả.
-- Hot path không nên phụ thuộc vào vòng lặp per-UE nếu có thể vector hóa bằng NumPy.
-- Simulator giả định toàn bộ chu kỳ traffic của một tập đã được sinh sẵn (Pre-generated). Forecast Module sẽ hoạt động bằng cách trích xuất một mảng NumPy tĩnh với độ dài `Forecast Horizon` (H) từ mảng traffic này, bắt đầu từ vị trí thời gian t+1, nhằm mô phỏng việc biết trước tương lai trong V1 mà không gây lỗi tham chiếu. Điều này cho phép đánh giá tác động của thông tin dự báo một cách rõ ràng mà không bị rối loạn bởi các yếu tố khác của môi trường hoặc mô hình dự báo học được.
-- Reward được thiết kế theo hướng constrained optimization, tập trung vào việc tối ưu hóa energy saving với ràng buộc QoS rõ ràng, thay vì cố gắng tối ưu hóa nhiều mục tiêu cùng lúc. Điều này giúp giảm rủi ro reward hacking và làm rõ tác động của các yếu tố khác nhau trong reward function.
-
-## Simulator Outputs
-
-Tại mỗi timestep, simulator xuất:
-
-### Network Metrics
-
-- PRB Usage
-- CPU Usage
-- RSRP
-- SINR
-- Latency
-- Drop Call Risk
-
-### Energy Metrics
-
-- Energy Consumption
-- Grid Cost
-- Carbon Emission
-- Solar Utilization
-
-### RL Metrics
-
-- State
-- Action
-- Reward
-- Forecast State
-- Action Index
-
----
-
-## Future Extensions
-
-Các phiên bản tiếp theo có thể mở rộng:
-
-- Learned Forecast Model
-- Multi-cell Coordination
-- Open RAN Integration
-- Digital Twin Support
-
-Những nội dung này không nằm trong phạm vi của phiên bản hiện tại.
+- Tương đương đầy đủ simulator Viettel.
+- Simulator RAN cấp thương mại hoặc đầy đủ chuẩn.
+- Đã validate trên mọi file scenario JSON.
+- Hoàn chỉnh về handover hoặc connection lifecycle.

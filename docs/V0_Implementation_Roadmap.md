@@ -1,392 +1,100 @@
-# V0 Implementation Roadmap
-## Predictive Energy-aware Reinforcement Learning for Sustainable 5G Base Station Operation
+# Lộ Trình Triển Khai V0
 
-### Document Status
-Version: 1.0
+## Mục tiêu
 
-Phase: V0 Reactive Baseline
+V0 validate Viettel-like Telecom Core path đầu tiên và pipeline kỹ thuật
+Python/Gymnasium/PPO trên Indoor Hotspot.
 
-Purpose: Define the engineering milestones required to build, validate, and evaluate the first reactive reinforcement learning baseline before introducing traffic forecasting capabilities.
+V0 không phải simulator cuối. V0 không gồm Oracle Forecast, Learned Forecast,
+multi-scenario evaluation đã hoàn chỉnh hoặc RAN realism rộng.
 
-# 1. Objective
+## Chú giải trạng thái
 
-The objective of V0 is to establish a reliable reactive reinforcement learning baseline for energy-aware 5G base station operation.
+- **Đã triển khai:** có code và test/artifact.
+- **Đang thực hiện:** implementation hoặc bằng chứng bắt buộc chưa hoàn chỉnh.
+- **Dự kiến trong V0:** bắt buộc trước khi gọi V0 hoàn thành.
+- **Nghiên cứu tương lai:** thuộc giai đoạn sau V0.
 
-The agent operates solely on the current network state without access to future traffic information.
+## Trạng thái cột mốc
 
-This version serves as:
+| Milestone | Phạm vi | Trạng thái |
+|---|---|---|
+| M0 | Nền tảng repository | Đã triển khai |
+| M1 | Cấu hình và loader Indoor Hotspot | Đã triển khai |
+| M2 | Traffic, mobility, radio, energy và action module | Đã triển khai cho V0 path có kiểm soát |
+| M3 | Validate simulator smoke tích hợp | Đã triển khai |
+| M4 | Reward function | Đã triển khai, vẫn cần evaluation |
+| M5 | Simulator control loop | Đã triển khai |
+| M6 | Gymnasium environment | Đã triển khai |
+| M7 | Validate environment | Đã triển khai |
+| M8 | Static baseline và rule-based baseline | Đã triển khai |
+| M9.1 | Validate PPO pipeline nhỏ | Đã triển khai |
+| M9.2 | Chất lượng và độ ổn định full PPO training | Đang thực hiện |
+| M10 | Reactive PPO so với baseline | Dự kiến trong V0 |
 
-- A simulator validation platform.
-- A baseline for comparison against predictive approaches.
-- A foundation for V1 (Oracle Forecast) and V2 (Learned Forecast).
+## Khả năng V0 đã triển khai
 
-# 2. V0 Scope
+- Scenario kiểm soát Indoor Hotspot.
+- Traffic sinh trước và mobility trong boundary.
+- Radio/KPI path vectorized đơn giản hóa.
+- Chọn serving cell tức thời.
+- Energy model và constrained reward.
+- Global joint power/mode action `Discrete(33)`.
+- Gymnasium environment và validation test.
+- Static/rule-based baseline runner.
+- PPO smoke runner và full-training runner.
+- Một calibration run M9.2 đã hoàn thành.
 
-### Included
+## Đang thực hiện
 
-- Indoor Hotspot scenario.
-- Traffic generation.
-- Mobility modeling.
-- Radio/network performance modeling.
-- Energy consumption modeling.
-- Reward design.
-- Gymnasium environment.
-- Reactive PPO baseline.
-- Performance evaluation.
+### Hoàn thành M9.2
 
-### Excluded
+Calibration run cho thấy full-training runner hoạt động và một PPO run đã cải
+thiện trong quá trình train. M9.2 vẫn chưa hoàn thành vì chưa có artifact cho
+tuning và independent multi-seed training bắt buộc.
 
-- Traffic forecasting.
-- Oracle Forecast state.
-- Learned forecasting models.
-- Dynamic electricity pricing.
-- Carbon intensity optimization.
+### Đồng bộ Telecom Core
 
-# 3. Milestone Structure
+Serving-cell calculation hiện tại chưa phải connection lifecycle hoàn chỉnh.
+Persistent association, disconnect/reconnect và handover vẫn là target
+Viettel-like core theo giai đoạn.
 
-The implementation process is divided into ten engineering milestones.
+## Dự kiến trong V0
 
-# M0 — Repository Foundation
+### Đánh giá M10
 
-## Objective
+Đánh giá Reactive PPO với policy Performance, Balanced, Green và rule-based
+theo protocol có thể tái lập.
 
-Establish a clean and maintainable project structure.
+Output bắt buộc:
 
-## Deliverables
+- Metric energy và QoS.
+- Phân tích switching và action distribution.
+- Bằng chứng từ independent seed.
+- Phân tích PPO thật sự phản ứng theo state hay gần-static.
+- Giới hạn gắn rõ với Indoor Hotspot.
 
-- Git repository initialized.
-- Documentation structure created.
-- Source code structure created.
-- Scenario configuration directory established.
-- Development scripts prepared.
+### Validate khả năng kịch bản
 
-## Completion Criteria
+Các cấu hình scenario bổ sung có thể được phát triển và test trong V0, nhưng
+không được claim multi-scenario trước khi có scenario-specific behavior, test,
+baseline và evaluation.
 
-- Repository successfully pushed to GitHub.
-- Development environment operational.
-- Import paths validated.
+## Cổng hoàn thành V0
 
-# M1 — Scenario Configuration Layer
+V0 chỉ hoàn thành khi:
 
-## Objective
+1. Đạt acceptance criteria M9.2, gồm tuning và independent multi-seed evidence.
+2. M10 baseline comparison hoàn thành và có tài liệu.
+3. Core limitation và Viettel-like alignment gap được ghi rõ.
+4. Mọi scenario capability được claim có scenario-specific validation evidence.
 
-Create a single source of truth for simulator parameters.
+Trạng thái hiện tại: **V0 chưa hoàn thành**.
 
-## Deliverables
+## Nghiên cứu tương lai
 
-- Indoor Hotspot scenario configuration.
-- Scenario loader.
-- Unit normalization layer.
-
-## Validation
-
-- Scenario loads successfully.
-- Physical parameters are not duplicated elsewhere.
-- Configuration values are accessible by all simulator modules.
-
-## Notes
-
-The scenario configuration file shall be the authoritative source for:
-
-- Network topology.
-- User distribution.
-- Traffic parameters.
-- Power parameters.
-- QoS thresholds.
-
-# M2 — Core Simulator Models
-
-## Objective
-
-Implement independent simulator components.
-
-## Components
-
-### Traffic Generator
-
-Responsibilities:
-
-- Generate complete episode traffic series.
-- Support future forecast extraction.
-- Avoid on-the-fly traffic generation.
-
-### Mobility Model
-
-Responsibilities:
-
-- Simulate user movement.
-- Produce mobility events.
-
-### Radio / Network Model
-
-Responsibilities:
-
-- Compute RSRP.
-- Compute SINR.
-- Compute Capacity.
-- Compute PRB Usage.
-- Compute CPU Usage.
-- Compute Latency.
-- Compute Drop Call Risk.
-
-### Energy Model
-
-Responsibilities:
-
-- Compute energy consumption.
-- Compute baseline energy.
-- Compute energy savings.
-
-### Action Mapping
-
-Responsibilities:
-
-- Encode actions.
-- Decode actions.
-- Maintain a 33-action discrete space.
-
-## Validation
-
-- Each module operates independently.
-- No NaN or infinite values.
-- Outputs remain within expected ranges.
-
-# M3 — Simulator Integration Smoke Test
-
-## Objective
-
-Verify that all simulator modules operate together correctly.
-
-## Pipeline
-
-Scenario Configuration
-
-→ Traffic Generator
-
-→ Mobility Model
-
-→ Radio Model
-
-→ Energy Model
-
-→ Action Mapping
-
-→ Logging
-
-## Validation
-
-- Full episode executes successfully.
-- No runtime exceptions.
-- Network and energy metrics remain stable.
-- Physical relationships behave as expected.
-
-Examples:
-
-- Increased traffic increases PRB usage.
-- Increased traffic increases latency.
-- Increased transmit power increases energy consumption.
-
-# M4 — Reward Function Design
-
-## Objective
-
-Implement the optimization objective used by the RL agent.
-
-## Reward Definition
-
-Reward = Energy Saving
-
-− QoS Penalty
-
-− Switching Penalty
-
-## Components
-
-### Energy Saving
-
-Encourages lower energy consumption.
-
-### QoS Penalty
-
-Penalizes service degradation.
-
-### Switching Penalty
-
-Discourages excessive configuration changes.
-
-## Validation
-
-Expected behaviour:
-
-- Efficient operation produces positive rewards.
-- Severe QoS degradation produces negative rewards.
-- Excessive switching reduces rewards.
-
-# M5 — Simulator Control Loop
-
-## Objective
-
-Create a complete simulation loop before RL integration.
-
-## Responsibilities
-
-- Execute timestep progression.
-- Update network state.
-- Update energy state.
-- Compute rewards.
-- Track previous actions.
-
-## Validation
-
-- Full episode execution.
-- Stable reward generation.
-- Consistent state transitions.
-
-# M6 — Gymnasium Environment
-
-## Objective
-
-Expose the simulator through the Gymnasium API.
-
-## Interface
-
-### reset()
-
-Initialize environment state.
-
-### step(action)
-
-Execute one simulation step.
-
-### observation_space
-
-Define observation dimensions.
-
-### action_space
-
-Define the 33-action discrete space.
-
-## Validation
-
-- Environment passes manual sanity checks.
-- Random actions execute without failure.
-- Observation dimensions remain consistent.
-
-# M7 — Environment Validation
-
-## Objective
-
-Validate RL-facing behavior.
-
-## Tests
-
-- Random policy execution.
-- Multi-episode execution.
-- Observation validation.
-- Reward validation.
-
-## Validation
-
-- No crashes.
-- No invalid observations.
-- No invalid rewards.
-
-# M8 — Static Baseline Policies
-
-## Objective
-
-Establish non-learning baselines.
-
-## Policies
-
-### Performance Mode
-
-Always maximize performance.
-
-### Balanced Mode
-
-Always operate in balanced mode.
-
-### Green Mode
-
-Always prioritize energy savings.
-
-### Rule-Based Policy
-
-Traffic-aware heuristic control.
-
-## Validation
-
-Generate baseline metrics for later comparison.
-
-# M9 — Reactive RL Training
-
-## Objective
-
-Train the V0 reactive reinforcement learning agent.
-
-## Algorithm
-
-Proximal Policy Optimization (PPO)
-
-## Inputs
-
-Current state only:
-
-- Network State
-- Energy State
-- Previous Action
-
-## Validation
-
-- Stable training.
-- Successful checkpoint generation.
-- Reward improvement over time.
-
-# M10 — V0 Evaluation
-
-## Objective
-
-Evaluate the reactive baseline against static policies.
-
-## Metrics
-
-### Energy Metrics
-
-- Average Energy Consumption
-- Average Energy Saving
-
-### QoS Metrics
-
-- Latency
-- Drop Call Risk
-- QoS Violation Rate
-
-### RL Metrics
-
-- Episode Reward
-- Policy Stability
-- Switching Frequency
-
-## Expected Outcome
-
-Establish a validated reactive RL baseline for future comparison with:
-
-- V1: Oracle Forecast Agent
-- V2: Learned Forecast Agent
-
-# Success Criteria
-
-V0 is considered complete when:
-
-1. The simulator executes stable episodes.
-2. The Gymnasium environment is fully operational.
-3. PPO training completes successfully.
-4. Reactive RL outperforms at least one static baseline.
-5. Evaluation metrics are reproducible and documented.
-
-# Next Phase
-
-After successful completion of V0:
-
-V1 will introduce Oracle Forecast information into the observation space to evaluate the impact of perfect future traffic knowledge on energy-aware control decisions.
+- V1: Oracle Forecast.
+- V2: Learned Forecast.
+- V3: AI so với policy vận hành viễn thông truyền thống.
+- V4: Vận hành mạng bền vững dựa trên AI.
+- RAN realism rộng hơn sau khi V2/V3 ổn định.

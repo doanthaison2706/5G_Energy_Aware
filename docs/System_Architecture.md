@@ -1,123 +1,116 @@
-# 02_SYSTEM_ARCHITECTURE
+# Kiến Trúc Hệ Thống
 
-## Overview
+## Nguyên tắc kiến trúc
 
-Hệ thống được thiết kế nhằm nghiên cứu khả năng vận hành trạm 5G theo hướng tiết kiệm năng lượng nhưng vẫn đảm bảo QoS thông qua Reinforcement Learning. Phiên bản đầu tập trung vào việc so sánh Reactive RL và Predictive RL trong cùng một mô phỏng để trả lời trực tiếp câu hỏi nghiên cứu.
+Hệ thống được tổ chức thành ba lớp để tách claim về Telecom Core alignment,
+hạ tầng kỹ thuật và nghiên cứu AI.
 
-Kiến trúc tổng thể gồm các thành phần sau:
+```text
+Lớp 3: Phần mở rộng nghiên cứu AI
+  Reactive RL -> Oracle Forecast -> Learned Forecast -> Policy Benchmark
+                              |
+Lớp 2: Nền tảng kỹ thuật Python/Gymnasium
+  Gymnasium API -> action abstraction -> training -> logging -> evaluation
+                              |
+Lớp 1: Tái triển khai Telecom Core Viettel-like
+  scenario -> traffic/mobility -> radio/connection behavior -> energy/reward
+```
 
-- Scenario Configuration
-- Traffic Generator
-- Forecast Module
-- 5G Simulation Environment
-- RL Agent
-- Evaluation & Logging
+## Lớp 1: Tái triển khai Telecom Core Viettel-like
 
-Forecast Module là thành phần nghiên cứu chính của bản v1, không phải phần mở rộng ở cuối roadmap.
+Telecom Core là bản tái triển khai behavior theo từng giai đoạn, học từ quá
+trình reverse-engineer Viettel Energy Saving Challenge. Khi chưa tái dựng được
+behavior chính xác, implementation phải được ghi là approximation thay vì được
+trình bày như telecom truth mới.
 
-## 1. Scenario Configuration
+### Đã triển khai trong V0
 
-Chứa các thông số của từng kịch bản mô phỏng:
+- Cấu hình scenario Indoor Hotspot.
+- Traffic theo episode được sinh trước.
+- Indoor random-walk UE mobility.
+- Phép tính đơn giản hóa cho RSRP, SINR, capacity, PRB usage, latency và
+  drop-call risk.
+- Chọn serving cell tức thời theo received power mạnh nhất.
+- Tính energy và reward ở mức tổng hợp.
+- Simulator transition loop.
 
-- Indoor Hotspot
-- Dense Urban
-- Rural
-- High Speed Rail
-- Metro
+### Mục tiêu Telecom Core Viettel-like
 
-Module này chỉ lưu cấu hình và không sinh dữ liệu động.
+- Persistent serving-cell state.
+- Quy tắc association và re-association.
+- Transition disconnect và reconnect rõ ràng.
+- Điều kiện handover, hysteresis và ảnh hưởng transition.
+- Scenario-specific behavior được validate ngoài Indoor Hotspot.
 
-## 2. Traffic Generator
+Các target này chưa hoàn chỉnh chỉ vì radio model hiện trả về mảng
+`serving_cell` ở mỗi step.
 
-Sinh dữ liệu lưu lượng mạng theo thời gian dựa trên kịch bản mô phỏng.
+Ranh giới trách nhiệm chi tiết giữa Telecom Core, Gymnasium và AI được định
+nghĩa tại `Telecom_Core_Boundary.md`.
 
-Ví dụ trong kịch bản tàu cao tốc:
+## Lớp 2: Nền tảng kỹ thuật Python/Gymnasium
 
-- Tàu đi vào vùng phủ sóng
-- Số lượng UE tăng mạnh
-- Traffic Demand tăng đột biến
-- Tàu rời vùng phủ sóng
+Lớp này giúp Telecom Core có thể dùng cho nghiên cứu AI có thể tái lập.
 
-Đầu ra:
+### Đã triển khai trong V0
 
-- Traffic Load
-- UE Count
-- Mobility Events
+- Contract Gymnasium `reset()` và `step()`.
+- Reactive observation 11 chiều.
+- Mapping joint action `Discrete(33)`.
+- Static baseline và rule-based baseline runner.
+- PPO smoke runner và full-training runner.
+- Quản lý seed, metric, checkpoint và test.
 
-## 3. Forecast Module
+### Abstraction action
 
-Sinh dự báo tải mạng ngắn hạn từ lịch sử traffic và trạng thái gần nhất của môi trường.
+Mỗi action được giải mã thành:
 
-Đầu ra:
+```text
+[PowerLevel, OperationMode]
+```
 
-- PredictedTrafficLoad
-- Forecast Horizon
-- Forecast Confidence
+`PowerLevel` điều khiển power-control model. `OperationMode` là abstraction phục
+vụ RL, thay đổi multiplier của energy policy và switching behavior. Joint
+discrete encoding là lựa chọn kỹ thuật để ổn định huấn luyện RL, không phải
+claim power control viễn thông vốn chỉ có dạng rời rạc hoặc mode-based.
 
-Trong bản v1, module này có thể dùng Oracle Forecast để cô lập tác động của thông tin tương lai; các phiên bản sau sẽ thay bằng mô hình học được như LSTM, GRU hoặc Temporal CNN.
+## Lớp 3: Phần mở rộng nghiên cứu AI
 
-## 4. 5G Simulation Environment
+### V0: Reactive RL
 
-Mô phỏng trạng thái mạng 5G bằng các phép tính vectorized trên NumPy.
+Chỉ dùng trạng thái hiện tại và action trước đó. Công việc hiện tại validate
+scenario đầu tiên, reward, Gymnasium contract, PPO pipeline và V0 evaluation.
 
-Tính toán các chỉ số:
+### V1: Oracle Forecast
 
-- RSRP
-- SINR
-- Capacity
-- PRB Usage
-- Latency
-- Energy Consumption
+Thêm traffic tương lai từ episode series được sinh trước để cô lập giá trị của
+thông tin dự báo. Cấu trúc traffic hiện có thể trả future window, nhưng
+environment/agent Oracle Forecast chưa được triển khai.
 
-Môi trường phải tuân thủ Gymnasium API để có thể ghép trực tiếp với các baseline PPO, A2C hoặc DQN.
+### V2: Learned Forecast
 
-## 5. RL Agent
+Thay thông tin tương lai hoàn hảo bằng prediction được học và đo ảnh hưởng của
+forecast error.
 
-Nhận trạng thái mạng hiện tại, ForecastState và bối cảnh năng lượng, sau đó đưa ra quyết định vận hành.
+### V3 và V4
 
-Output:
+V3 so sánh AI policy với policy vận hành viễn thông truyền thống. V4 mở rộng
+nghiên cứu sang vận hành mạng bền vững dựa trên AI.
 
-- ActionIndex
-- Decoded PowerLevel
-- OperationMode
+## Khả năng kịch bản
 
-Trong bản đầu, joint action được mã hóa thành không gian rời rạc để tránh mixed action space và làm ổn định huấn luyện.
+Indoor Hotspot là scenario V0 duy nhất đã được validate. Loader có thể đọc các
+cấu hình scenario khác và implementation hiện có generic fallback, nhưng việc
+có cấu hình không đồng nghĩa behavior đã được hỗ trợ, scenario-faithful hoặc
+được benchmark.
 
-## 6. Evaluation & Logging
+Multi-scenario vẫn là khả năng dự kiến cho tới khi mỗi scenario có telecom
+behavior, test, baseline và evaluation evidence phù hợp.
 
-Đánh giá hiệu năng hệ thống.
+## Yêu cầu tái lập
 
-### QoS Metrics
-
-- Latency
-- Drop Call Rate
-- PRB Usage
-
-### Energy Metrics
-
-- Energy Consumption
-- Energy Saving
-- Carbon Emission
-
-### AI Metrics
-
-- Reward
-- Cumulative Reward
-- Convergence
-
-### Reproducibility Artifacts
-
-- Seed
-- Scenario version
-- Forecast version
-- Reward config
-- Action mapping
-- Checkpoint and log files
-
-## 7. Engineering Requirements
-
-- Simulator và training job được đóng gói bằng Docker để tái lập kết quả.
-- Các phép tính ở hot path phải vectorized; hạn chế vòng lặp per-UE hoặc per-cell.
-- Workflow CI phải chạy smoke test, kiểm tra Gymnasium interface và xuất log, artifact.
-- Cấu hình experiment, seed và action mapping phải được version hóa cùng với kết quả đánh giá.
-- Để tránh lỗi Data Leakage và phục vụ việc lấy dữ liệu tương lai (t+H) cho mô hình dự báo trong V1, Traffic Generator không được sinh dữ liệu động (on-the-fly) tại mỗi step. Thay vào đó, nó phải sinh sẵn toàn bộ chuỗi dữ liệu (Time-series array) của một Episode ngay tại hàm `env.reset()`. Môi trường 5G và Oracle Forecast sẽ sử dụng kỹ thuật trượt cửa sổ (Sliding Window) để đọc mảng tĩnh này trong hàm `env.step()`. Điều này đảm bảo tính nhất quán của dữ liệu giữa các bước và cho phép mô hình dự báo truy cập vào thông tin tương lai một cách hợp lý mà không gây ra lỗi Data Leakage.
+- Version hóa scenario, reward, action mapping, seed và dependency.
+- Phân biệt smoke run, calibration run, tuning, multi-seed result và final
+  evaluation.
+- Ghép PPO checkpoint đúng với trạng thái `VecNormalize`.
+- Không suy diễn kết luận nghiên cứu rộng từ một scenario hoặc một training seed.
