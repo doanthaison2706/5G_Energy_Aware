@@ -86,9 +86,10 @@ class RuleBasedTrafficPolicy(StaticBaselinePolicy):
 
     def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> int:
         traffic_load = state.traffic.traffic_load
-        # Tải cao cần giữ QoS nên chọn performance; tải thấp ưu tiên green.
+        # Power level handles the current V0 QoS trade-off. OperationMode is an
+        # energy abstraction, so the reward-aware heuristic keeps GREEN mode.
         if traffic_load >= self.high_traffic_threshold:
-            return self.action_mapping.encode(1.0, OperationMode.PERFORMANCE)
+            return self.action_mapping.encode(1.0, OperationMode.GREEN)
         if traffic_load >= self.medium_traffic_threshold:
-            return self.action_mapping.encode(0.8, OperationMode.BALANCED)
+            return self.action_mapping.encode(0.7, OperationMode.GREEN)
         return self.action_mapping.encode(0.5, OperationMode.GREEN)

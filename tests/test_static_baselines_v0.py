@@ -103,10 +103,10 @@ def test_m8_fixed_policies_run_full_episode(
     ("traffic_load", "expected_power", "expected_mode"),
     (
         (0.20, 0.5, OperationMode.GREEN),
-        (0.50, 0.8, OperationMode.BALANCED),
-        (0.74, 0.8, OperationMode.BALANCED),
-        (0.75, 1.0, OperationMode.PERFORMANCE),
-        (0.95, 1.0, OperationMode.PERFORMANCE),
+        (0.50, 0.7, OperationMode.GREEN),
+        (0.74, 0.7, OperationMode.GREEN),
+        (0.75, 1.0, OperationMode.GREEN),
+        (0.95, 1.0, OperationMode.GREEN),
     ),
 )
 def test_m8_rule_based_policy_selects_expected_actions(
@@ -175,3 +175,12 @@ def test_m8_baseline_runner_generates_deterministic_metrics() -> None:
         )
         assert summary.avg_drop_rate == pytest.approx(repeated.avg_drop_rate)
         assert summary.max_latency_ms == pytest.approx(repeated.max_latency_ms)
+
+
+def test_m8_controlled_scenario_exposes_energy_qos_tradeoff() -> None:
+    results = run_baselines(scenario="indoor_hotspot", seed=42)
+
+    assert results["performance"].avg_energy_w > results["green"].avg_energy_w
+    assert results["performance"].avg_drop_rate < results["green"].avg_drop_rate
+    assert results["rule_based"].avg_reward > results["performance"].avg_reward
+    assert results["rule_based"].avg_reward > results["green"].avg_reward

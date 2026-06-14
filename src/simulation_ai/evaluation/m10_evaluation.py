@@ -1,0 +1,232 @@
+"""M10 evaluation framework for V0 baseline and readiness checks.
+
+This module does not train PPO and does not execute the M9.2 pipeline. It
+establishes the deterministic evaluation contract that a future frozen-core PPO
+checkpoint must use.
+"""
+
+from __future__ import annotations
+
+import csv
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+from simulation_ai.baselines import (
+    BalancedModePolicy,
+    GreenModePolicy,
+    PerformanceModePolicy,
+    RuleBasedTrafficPolicy,
+)
+from simulation_ai.simulator import V0Simulator, V0SimulatorState
+
+
+Policy = Callable[[np.ndarray, V0SimulatorState], int]
+
+
+@dataclass(frozen=True)
+class M10PolicyMetrics:
+    """Aggregate evaluation metrics for one policy across fixed seeds."""
+
+    policy_name: str
+    policy_category: str
+    seeds: tuple[int, ...]
+    mean_episode_reward: float
+    std_episode_reward: float
+    avg_energy_consumption_w: float
+    avg_energy_saving_w: float
+    avg_drop_call_risk: float
+    max_latency_ms: float
+    qos_violation_rate: float
+    switching_rate: float
+    unique_actions: int
+    action_distribution: dict[int, int]
+
+
+@dataclass(frozen=True)
+class M10EvaluationReport:
+    """Static/readiness evidence produced before official PPO comparison."""
+
+    scenario: str
+    seeds: tuple[int, ...]
+    policies: tuple[M10PolicyMetrics, ...]
+    best_fixed_action: int
+    best_fixed_reward: float
+    rule_based_reward: float
+    reactive_value_demonstrated: bool
+    power_qos_tradeoff_detected: bool
+    operation_mode_dominance_detected: bool
+    official_ppo_evaluation_complete: bool = False
+
+
+def evaluate_m10_readiness(
+    scenario: str = "indoor_hotspot",
+    seeds: tuple[int, ...] = (10_001, 10_002, 10_003, 10_004, 10_005),
+) -> M10EvaluationReport:
+    """Evaluate fixed actions and M8 baselines without running M9.2."""
+
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("M10 evaluation seeds must be non-empty and unique")
+
+    probe = V0Simulator(scenario, seed=seeds[0])
+    named_factories: tuple[tuple[str, str, Callable[[V0Simulator], Policy]], ...] = (
+        ("performance", "m8_baseline", lambda sim: PerformanceModePolicy(sim.action_mapping)),
+        ("balanced", "m8_baseline", lambda sim: BalancedModePolicy(sim.action_mapping)),
+        ("green", "m8_baseline", lambda sim: GreenModePolicy(sim.action_mapping)),
+        ("rule_based", "m8_baseline", lambda sim: RuleBasedTrafficPolicy(sim.action_mapping)),
+    )
+
+    results = [
+        _evaluate_policy_factory(scenario, seeds, name, category, factory)
+        for name, category, factory in named_factories
+    ]
+    fixed_results = [
+        _evaluate_policy_factory(
+            scenario,
+            seeds,
+            f"fixed_action_{action_index}",
+            "fixed_action_sweep",
+            lambda _sim, action_index=action_index: (
+                lambda _observation, _state: action_index
+            ),
+        )
+        for action_index in range(probe.action_space_size)
+    ]
+    results.extend(fixed_results)
+
+    best_fixed = max(fixed_results, key=lambda result: result.mean_episode_reward)
+    rule_based = next(result for result in results if result.policy_name == "rule_based")
+    low_power = next(result for result in results if result.policy_name == "fixed_action_11")
+    high_power = next(result for result in results if result.policy_name == "fixed_action_26")
+    power_qos_tradeoff = (
+        low_power.avg_energy_consumption_w < high_power.avg_energy_consumption_w
+        and (
+            low_power.avg_drop_call_risk > high_power.avg_drop_call_risk
+            or low_power.max_latency_ms > high_power.max_latency_ms
+        )
+    )
+    mode_dominance = _detect_operation_mode_dominance(fixed_results)
+
+    return M10EvaluationReport(
+        scenario=scenario,
+        seeds=seeds,
+        policies=tuple(results),
+        best_fixed_action=int(best_fixed.policy_name.rsplit("_", 1)[1]),
+        best_fixed_reward=best_fixed.mean_episode_reward,
+        rule_based_reward=rule_based.mean_episode_reward,
+        reactive_value_demonstrated=(
+            rule_based.mean_episode_reward > best_fixed.mean_episode_reward
+        ),
+        power_qos_tradeoff_detected=power_qos_tradeoff,
+        operation_mode_dominance_detected=mode_dominance,
+    )
+
+
+def write_m10_report(
+    report: M10EvaluationReport,
+    output_dir: str | Path = "artifacts/m10",
+) -> tuple[Path, Path]:
+    """Write a JSON summary and policy-level CSV for one M10 readiness run."""
+
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    json_path = output / "m10_readiness.json"
+    csv_path = output / "m10_policy_metrics.csv"
+
+    payload = asdict(report)
+    json_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+
+    rows = []
+    for policy in report.policies:
+        row = asdict(policy)
+        row["seeds"] = json.dumps(policy.seeds)
+        row["action_distribution"] = json.dumps(policy.action_distribution, sort_keys=True)
+        rows.append(row)
+    with csv_path.open("w", newline="", encoding="utf-8") as output_file:
+        writer = csv.DictWriter(output_file, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    return json_path, csv_path
+
+
+def _evaluate_policy_factory(
+    scenario: str,
+    seeds: tuple[int, ...],
+    policy_name: str,
+    policy_category: str,
+    factory: Callable[[V0Simulator], Policy],
+) -> M10PolicyMetrics:
+    episode_rewards: list[float] = []
+    energy = saving = drop = 0.0
+    max_latency = 0.0
+    qos_steps = switching_steps = total_steps = 0
+    actions: dict[int, int] = {}
+
+    for seed in seeds:
+        simulator = V0Simulator(scenario, seed=seed)
+        observation = simulator.reset(seed=seed)
+        policy = factory(simulator)
+        episode_reward = 0.0
+        while True:
+            assert simulator.current_state is not None
+            action = int(policy(observation.copy(), simulator.current_state))
+            result = simulator.step(action)
+            network = result.info["network_metrics"]
+            energy_info = result.info["energy_metrics"]
+            reward_info = result.info["reward"]
+            episode_reward += result.reward
+            energy += float(energy_info["consumption_power_w"])
+            saving += float(energy_info["energy_saving_w"])
+            drop += float(network["drop_call_risk"])
+            max_latency = max(max_latency, float(network["latency_ms"]))
+            qos_steps += int(reward_info["qos_violation_penalty"] > 0.0)
+            switching_steps += int(reward_info["switching_penalty"] > 0.0)
+            actions[action] = actions.get(action, 0) + 1
+            total_steps += 1
+            observation = result.observation
+            if result.done:
+                break
+        episode_rewards.append(episode_reward)
+
+    rewards = np.asarray(episode_rewards, dtype=float)
+    return M10PolicyMetrics(
+        policy_name=policy_name,
+        policy_category=policy_category,
+        seeds=seeds,
+        mean_episode_reward=float(np.mean(rewards)),
+        std_episode_reward=float(np.std(rewards)),
+        avg_energy_consumption_w=energy / total_steps,
+        avg_energy_saving_w=saving / total_steps,
+        avg_drop_call_risk=drop / total_steps,
+        max_latency_ms=max_latency,
+        qos_violation_rate=qos_steps / total_steps,
+        switching_rate=switching_steps / total_steps,
+        unique_actions=len(actions),
+        action_distribution=actions,
+    )
+
+
+def _detect_operation_mode_dominance(fixed_results: list[M10PolicyMetrics]) -> bool:
+    by_action = {
+        int(result.policy_name.rsplit("_", 1)[1]): result
+        for result in fixed_results
+    }
+    # For every non-zero power level, GREEN currently has identical telecom QoS
+    # and lower modeled energy than the other modes. M10 reports this explicitly.
+    for power_index in range(1, 11):
+        performance = by_action[power_index * 3]
+        balanced = by_action[power_index * 3 + 1]
+        green = by_action[power_index * 3 + 2]
+        if not (
+            green.avg_energy_consumption_w < balanced.avg_energy_consumption_w
+            < performance.avg_energy_consumption_w
+            and np.isclose(green.avg_drop_call_risk, balanced.avg_drop_call_risk)
+            and np.isclose(balanced.avg_drop_call_risk, performance.avg_drop_call_risk)
+            and np.isclose(green.max_latency_ms, balanced.max_latency_ms)
+            and np.isclose(balanced.max_latency_ms, performance.max_latency_ms)
+        ):
+            return False
+    return True

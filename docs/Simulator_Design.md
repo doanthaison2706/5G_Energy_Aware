@@ -46,6 +46,10 @@ sharing, capacity, PRB usage, latency và drop-call risk ở mức đơn giản 
 Mỗi step chọn serving cell theo received power mạnh nhất. Đây là phép tính tức
 thời, chưa phải association lifecycle có trạng thái.
 
+Capacity hiện được scale theo power level với một minimum-capacity factor có
+cấu hình. Approximation có kiểm soát này giữ trade-off power/QoS cần thiết cho
+V0; nó không phải scheduler model hoặc claim RAN realism.
+
 ### Năng lượng và reward
 
 - Power consumption gồm base power và dynamic power phụ thuộc tải.
@@ -66,6 +70,18 @@ Môi trường V0 cung cấp 33 action:
 Joint discrete action hỗ trợ thí nghiệm PPO ổn định. `OperationMode` điều chỉnh
 energy model hiện tại; nó không thay thế power-control core hoặc thiết lập một
 vendor operation-mode model.
+
+### Semantics transition
+
+Mỗi bước tuân theo:
+
+```text
+s_t -> áp dụng a_t -> tính KPI, energy và r_t -> chuyển sang s_(t+1)
+```
+
+Observation trả về sau `step()` là decision state tiếp theo. Reward và `info`
+thuộc state/action vừa được đánh giá. Semantics này tránh để agent ra quyết định
+tiếp theo trên traffic state cũ.
 
 ## Backlog đồng bộ Telecom Core
 

@@ -172,4 +172,4 @@ def test_fixed_green_gym_rollout_matches_smoke_summary() -> None:
     assert total_energy_saving_w / executed_steps == pytest.approx(361.87, abs=0.005)
     assert total_drop_rate / executed_steps == pytest.approx(0.000, abs=0.0005)
     assert total_reward / executed_steps == pytest.approx(0.854, abs=0.0005)
-    assert max_latency_ms == pytest.approx(5.40, abs=0.005)
+    assert max_latency_ms == pytest.approx(5.838, abs=0.005)

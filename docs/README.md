@@ -12,8 +12,9 @@
 8. `viettel_simulator_analysis_updated.md` - reference behavior được
    reverse-engineer; không phải spec implementation Python hiện tại.
 9. `V0_Implementation_Roadmap.md` - trạng thái milestone và cổng hoàn thành V0.
-10. `Roadmap.md` - lộ trình V0-V4.
-11. `Future.md` - nghiên cứu sau V0.
+10. `M10_Evaluation_Readiness.md` - phạm vi runner kiểm tra sẵn sàng cho M10.
+11. `Roadmap.md` - lộ trình V0-V4.
+12. `Future.md` - nghiên cứu sau V0.
 
 Các tài liệu M9 là kế hoạch thực thi và báo cáo bằng chứng chi tiết. Chúng không
 thay thế phạm vi và trạng thái project ở các tài liệu cấp cao phía trên.

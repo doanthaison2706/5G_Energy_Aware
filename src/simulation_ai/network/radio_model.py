@@ -79,6 +79,11 @@ class RadioModel:
         self.severe_sinr_outage_threshold = float(
             self._get_network("severe_sinr_outage_threshold_linear", 0.05)
         )
+        self.minimum_power_capacity_factor = float(
+            self._get_network("minimum_power_capacity_factor", 0.10)
+        )
+        if not 0.0 <= self.minimum_power_capacity_factor <= 1.0:
+            raise ValueError("minimum_power_capacity_factor must be in [0, 1]")
         self.prb_threshold = float(self._get_qos("prb_usage_threshold", 0.90))
         self.rsrp_serving_threshold_dbm = float(
             self._get_qos("rsrp_serving_threshold_dbm", -110.0)
@@ -114,7 +119,12 @@ class RadioModel:
         serving_cell = np.argmax(received_power_mw, axis=0).astype(np.int32)
         ue_count_per_cell = np.bincount(serving_cell, minlength=num_cells).astype(np.int32)
         sinr_linear = self._sinr(received_power_mw, serving_cell)
-        capacity_bps_per_ue = self._capacity_bps(sinr_linear, serving_cell, ue_count_per_cell)
+        capacity_bps_per_ue = self._capacity_bps(
+            sinr_linear,
+            serving_cell,
+            ue_count_per_cell,
+            power_levels,
+        )
         prb_usage_per_cell = self._prb_usage(
             serving_cell=serving_cell,
             ue_count_per_cell=ue_count_per_cell,
@@ -192,10 +202,24 @@ class RadioModel:
         sinr_linear: np.ndarray,
         serving_cell: np.ndarray,
         ue_count_per_cell: np.ndarray,
+        power_levels: np.ndarray,
     ) -> np.ndarray:
         users_in_serving_cell = np.maximum(ue_count_per_cell[serving_cell], 1)
         bandwidth_per_ue = self.bandwidth_hz / users_in_serving_cell
-        capacity = self.efficiency * bandwidth_per_ue * np.log2(1.0 + np.maximum(sinr_linear, 0.0))
+        # The V0 action scales every cell together, so an interference-limited
+        # SINR alone barely changes with power. This explicit service-capacity
+        # factor preserves a meaningful power/QoS trade-off for the controlled
+        # RL abstraction without claiming scheduler-level RAN realism.
+        serving_power_levels = power_levels[serving_cell]
+        capacity_factor = self.minimum_power_capacity_factor + (
+            1.0 - self.minimum_power_capacity_factor
+        ) * serving_power_levels
+        capacity = (
+            self.efficiency
+            * bandwidth_per_ue
+            * np.log2(1.0 + np.maximum(sinr_linear, 0.0))
+            * capacity_factor
+        )
         return np.nan_to_num(capacity, nan=0.0, posinf=0.0, neginf=0.0)
 
     def _prb_usage(

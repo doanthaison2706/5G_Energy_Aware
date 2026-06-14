@@ -25,6 +25,7 @@ Indoor Hotspot is the controlled first scenario.
 - Static and rule-based baselines.
 - M9.1 tiny PPO pipeline.
 - M9.2 runner and one completed calibration run.
+- M10 readiness framework for baseline and fixed-action evaluation.
 
 ### In Progress
 
@@ -33,7 +34,7 @@ Indoor Hotspot is the controlled first scenario.
 
 ### Planned Within V0
 
-- M10 Reactive PPO versus baseline evaluation.
+- Official M10 Reactive PPO versus baseline evaluation.
 - Additional scenario validation before claiming multi-scenario support.
 - Staged serving-cell, association, disconnect/reconnect, and handover
   behavior.
@@ -65,6 +66,15 @@ python3 scripts/smoke_train_m9_1.py
 ```
 
 This is a smoke-train only and must not be used to evaluate model quality.
+
+### M10 Evaluation Readiness
+
+```bash
+python3 scripts/evaluate_m10.py
+```
+
+This evaluates baselines and fixed actions only. It does not run M9.2 or
+complete the official PPO comparison.
 
 ### M9.2 Full PPO Training
 

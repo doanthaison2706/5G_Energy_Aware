@@ -27,7 +27,7 @@ from simulation_ai.envs import make_v0_env
 class M91TinyTrainingConfig:
     """Small local-only configuration for validating the M9.1 pipeline."""
 
-    scenario: str = "indoor_hotspot"
+    scenario: str | Path | dict[str, Any] = "indoor_hotspot"
     seed: int = 42
     total_timesteps: int = 128
     rollout_steps: int = 64

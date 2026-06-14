@@ -5,6 +5,7 @@ from .m9_1_pipeline import (
     M91TinyTrainingConfig,
     M91TrainingResult,
     ReproducibleEpisodeSeed,
+    make_m9_1_training_env,
     run_m9_1_tiny_training,
     summarize_m9_1_metrics,
 )
@@ -27,6 +28,7 @@ __all__ = [
     "ReproducibleEpisodeSeed",
     "make_m9_2_evaluation_env",
     "make_m9_2_training_env",
+    "make_m9_1_training_env",
     "run_m9_1_tiny_training",
     "run_m9_2_full_training",
     "summarize_m9_1_metrics",

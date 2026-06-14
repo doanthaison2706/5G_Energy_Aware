@@ -43,6 +43,7 @@ class NetworkConfig:
     shadow_fading_std_db: float = 3.0
     base_latency_ms: float = 5.0
     severe_sinr_outage_threshold_linear: float = 0.05
+    minimum_power_capacity_factor: float = 0.10
 
 
 @dataclass(frozen=True)

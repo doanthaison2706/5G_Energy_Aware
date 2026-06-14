@@ -30,7 +30,7 @@ multi-scenario evaluation đã hoàn chỉnh hoặc RAN realism rộng.
 | M8 | Static baseline và rule-based baseline | Đã triển khai |
 | M9.1 | Validate PPO pipeline nhỏ | Đã triển khai |
 | M9.2 | Chất lượng và độ ổn định full PPO training | Đang thực hiện |
-| M10 | Reactive PPO so với baseline | Dự kiến trong V0 |
+| M10 | Reactive PPO so với baseline | Đang thực hiện: readiness framework đã triển khai |
 
 ## Khả năng V0 đã triển khai
 
@@ -44,6 +44,8 @@ multi-scenario evaluation đã hoàn chỉnh hoặc RAN realism rộng.
 - Static/rule-based baseline runner.
 - PPO smoke runner và full-training runner.
 - Một calibration run M9.2 đã hoàn thành.
+- M10 readiness framework đánh giá baseline, toàn bộ fixed action và các điều
+  kiện tối thiểu của Telecom Core trước khi so sánh PPO chính thức.
 
 ## Đang thực hiện
 
@@ -65,6 +67,17 @@ Viettel-like core theo giai đoạn.
 
 Đánh giá Reactive PPO với policy Performance, Balanced, Green và rule-based
 theo protocol có thể tái lập.
+
+Readiness framework hiện đã triển khai và xác nhận trên Indoor Hotspot:
+
+- Power level tạo trade-off có thể quan sát giữa energy và QoS.
+- Rule-based policy có thể tốt hơn fixed action tốt nhất trên seed kiểm tra.
+- Toàn bộ 33 fixed action có thể được sweep và xuất báo cáo JSON/CSV.
+- `OperationMode` hiện còn dominance trong energy model và được báo cáo như một
+  giới hạn, không được che giấu.
+
+Framework này chưa load hoặc đánh giá checkpoint Reactive PPO, do đó không phải
+M10 chính thức và không chứng minh PPO vượt baseline.
 
 Output bắt buộc:
 
@@ -90,6 +103,10 @@ V0 chỉ hoàn thành khi:
 4. Mọi scenario capability được claim có scenario-specific validation evidence.
 
 Trạng thái hiện tại: **V0 chưa hoàn thành**.
+
+Lưu ý cách đếm: roadmap được đánh số từ M0 đến M10, vì vậy có 11 milestone được
+đánh số. M9 được tách thành M9.1 và M9.2 để phân biệt smoke pipeline với bằng
+chứng chất lượng huấn luyện.
 
 ## Nghiên cứu tương lai
 

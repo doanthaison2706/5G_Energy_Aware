@@ -9,9 +9,11 @@ import numpy as np
 import pytest
 
 from simulation_ai.envs import make_v0_env
+from simulation_ai.scenarios import load_scenario
 from simulation_ai.training import (
     M91TinyTrainingConfig,
     ReproducibleEpisodeSeed,
+    make_m9_1_training_env,
     run_m9_1_tiny_training,
     summarize_m9_1_metrics,
 )
@@ -61,6 +63,24 @@ def test_m9_1_episode_seed_sequence_is_reproducible_and_non_repeating() -> None:
     ):
         np.testing.assert_allclose(first_observation, second_observation)
     assert not np.allclose(first_observations[0], first_observations[1])
+
+
+def test_m9_1_vector_env_auto_reset_uses_new_episode_seed() -> None:
+    scenario = load_scenario("indoor_hotspot")
+    scenario["episode_steps"] = 3
+    scenario["sim_time_s"] = 3.0
+    config = M91TinyTrainingConfig(scenario=scenario)
+    env = make_m9_1_training_env(config)
+    try:
+        env.reset()
+        for _ in range(7):
+            env.step(np.asarray([17]))
+        monitor = env.venv.envs[0]
+        seeded_env = monitor.env
+        assert isinstance(seeded_env, ReproducibleEpisodeSeed)
+        assert seeded_env.episode_seeds[:3] == [42, 43, 44]
+    finally:
+        env.close()
 
 
 def test_m9_1_tiny_training_creates_loadable_artifacts(tmp_path) -> None:

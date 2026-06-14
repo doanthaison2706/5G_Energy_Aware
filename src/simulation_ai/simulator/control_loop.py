@@ -82,6 +82,7 @@ class V0Simulator:
         self.energy: EnergyModel | None = None
         self.reward_fn: V0RewardFunction | None = None
         self.current_state: V0SimulatorState | None = None
+        self.current_user_state: UserState | None = None
         self.previous_action: DecodedAction | None = None
         self.current_step = 0
 
@@ -122,6 +123,7 @@ class V0Simulator:
 
         first_traffic = self.traffic_series.get_step(0)
         user_state = self.mobility.reset(active_count=first_traffic.ue_count, seed=self.seed)
+        self.current_user_state = user_state
         self.current_state = self._evaluate_current_state(
             step=0,
             traffic=first_traffic,
@@ -140,19 +142,17 @@ class V0Simulator:
         assert self.radio is not None
         assert self.energy is not None
         assert self.reward_fn is not None
+        assert self.current_state is not None
+        assert self.current_user_state is not None
 
         if self.current_step >= self.traffic_series.episode_steps:
             raise RuntimeError("Episode is done. Call reset() before stepping again.")
 
         action = self.action_mapping.decode(action_index)
-        traffic = self.traffic_series.get_step(self.current_step)
-        user_state = self.mobility.step(
-            active_count=traffic.ue_count,
-            mobility_event=traffic.mobility_event,
-        )
+        traffic = self.current_state.traffic
         radio_result = self.radio.evaluate(
             layout=self.mobility.layout,
-            user_state=user_state,
+            user_state=self.current_user_state,
             power_level=action.power_level,
             traffic_load=traffic.traffic_load,
             traffic_demand_bps=traffic.traffic_demand_bps,
@@ -167,24 +167,42 @@ class V0Simulator:
             radio_result.metrics,
             energy_metrics,
         )
-        observation = self._build_observation(
+        transition_observation = self._build_observation(
             radio_result.metrics,
             energy_metrics,
             action,
         )
 
-        self.current_state = V0SimulatorState(
-            step=self.current_step,
-            observation=observation,
-            traffic=traffic,
-            action=action,
-            network_metrics=radio_result.metrics,
-            energy_metrics=energy_metrics,
-            reward_breakdown=reward_breakdown,
-        )
+        transition_step = self.current_step
         self.previous_action = action
         self.current_step += 1
         done = self.current_step >= self.traffic_series.episode_steps
+
+        if done:
+            observation = transition_observation
+            self.current_state = V0SimulatorState(
+                step=transition_step,
+                observation=observation,
+                traffic=traffic,
+                action=action,
+                network_metrics=radio_result.metrics,
+                energy_metrics=energy_metrics,
+                reward_breakdown=reward_breakdown,
+            )
+        else:
+            next_traffic = self.traffic_series.get_step(self.current_step)
+            self.current_user_state = self.mobility.step(
+                active_count=next_traffic.ue_count,
+                mobility_event=next_traffic.mobility_event,
+            )
+            self.current_state = self._evaluate_current_state(
+                step=self.current_step,
+                traffic=next_traffic,
+                user_state=self.current_user_state,
+                action=action,
+                reward_breakdown=reward_breakdown,
+            )
+            observation = self.current_state.observation
 
         return V0StepResult(
             observation=observation.copy(),

@@ -31,6 +31,8 @@ Kịch bản được lưu trong repository định nghĩa:
 - Base station dùng grid layout được sinh tự động.
 - Radio path tính path loss, shadowing, fast fading, received power, SINR,
   capacity, PRB usage, latency và drop-call risk ở mức đơn giản hóa.
+- Capacity được scale theo power level bằng approximation có kiểm soát để tạo
+  trade-off power/QoS cần thiết cho validation V0.
 - Serving cell của mỗi UE được tính lại ở mỗi step theo received power mạnh nhất.
 - Bandwidth được chia đều giữa các UE được chọn cho một cell.
 
@@ -78,5 +80,6 @@ V0 dùng scenario này để trả lời các câu hỏi kỹ thuật:
 - PPO có train được theo cách tái lập không?
 - Reactive PPO có vượt non-learning baseline trong M10 evaluation đầy đủ không?
 
-Bốn câu đầu đã có bằng chứng một phần hoặc hoàn thành. So sánh baseline cuối
-cùng vẫn thuộc kế hoạch V0.
+Bốn câu đầu đã có bằng chứng một phần hoặc hoàn thành. M10 readiness framework
+đã xác nhận baseline/core có tín hiệu phân biệt, nhưng so sánh Reactive PPO
+chính thức vẫn thuộc kế hoạch V0.

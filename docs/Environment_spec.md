@@ -107,6 +107,9 @@ SINR_j = ServingPower_j / (Interference_j + ThermalNoise)
 
 Bandwidth được chia đều giữa các UE được chọn cho mỗi serving cell tức thời.
 Sau đó simulator suy ra capacity, PRB usage, latency và drop-call risk.
+Capacity được scale theo power level với minimum-capacity factor có cấu hình để
+giữ trade-off power/QoS trong V0. Đây là approximation phục vụ validation core,
+không phải scheduler model.
 
 Các công thức này mô tả implementation hiện tại. Không được dùng để claim
 Viettel parity đầy đủ hoặc 3GPP/RAN realism hoàn chỉnh.
@@ -147,6 +150,7 @@ evaluation trước khi được claim.
 - Static baseline và rule-based baseline.
 - PPO smoke pipeline.
 - Một calibration run M9.2.
+- M10 readiness framework cho baseline và sweep toàn bộ fixed action.
 
 ### Đang thực hiện
 
@@ -154,7 +158,7 @@ evaluation trước khi được claim.
 
 ### Dự kiến trong V0
 
-- M10 so sánh Reactive PPO với non-learning baseline.
+- M10 chính thức so sánh Reactive PPO với non-learning baseline.
 - Báo cáo V0 evaluation có thể tái lập.
 
 Chưa có bằng chứng hiện tại cho claim PPO vượt baseline hoặc tổng quát hóa qua

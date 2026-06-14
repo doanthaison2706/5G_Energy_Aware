@@ -19,7 +19,7 @@ SMOKE_AVG_ENERGY_W = 238.13
 SMOKE_AVG_ENERGY_SAVING_W = 361.87
 SMOKE_AVG_DROP_RATE = 0.000
 SMOKE_AVG_REWARD = 0.854
-SMOKE_MAX_LATENCY_MS = 5.40
+SMOKE_MAX_LATENCY_MS = 5.838
 
 
 def assert_valid_observation(env: V0GymEnv, observation: np.ndarray) -> None:
@@ -247,3 +247,20 @@ def test_m7_fixed_policy_consistency_passes() -> None:
         SMOKE_MAX_LATENCY_MS,
         abs=0.005,
     )
+
+
+def test_m7_step_returns_next_decision_state_without_repeating_traffic_step() -> None:
+    env = make_v0_env(seed=42)
+    observation, info = env.reset(seed=42)
+    assert info["step"] == 0
+
+    action = FIXED_GREEN_ACTION
+    observation, _, terminated, truncated, step_info = env.step(action)
+
+    assert step_info["step"] == 0
+    assert env.simulator.current_state is not None
+    assert env.simulator.current_state.step == 1
+    assert env.simulator.current_state.traffic.step == 1
+    assert observation[5] == pytest.approx(env.simulator.current_state.traffic.traffic_load)
+    assert terminated is False
+    assert truncated is False

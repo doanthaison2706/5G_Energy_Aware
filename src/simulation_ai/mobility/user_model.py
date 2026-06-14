@@ -80,7 +80,8 @@ class MobilityModel:
         )
         self._step = 0
 
-        return self.current_state(active_count or self.num_ues)
+        resolved_active_count = self.num_ues if active_count is None else active_count
+        return self.current_state(resolved_active_count)
 
     def step(self, active_count: int, mobility_event: str = "normal") -> UserState:
         """Advance all known UEs by one random-walk step."""
@@ -146,4 +147,3 @@ class MobilityModel:
         if isinstance(self.scenario_config, dict):
             return self.scenario_config.get(name, default)
         return getattr(self.scenario_config, name, default)
-
