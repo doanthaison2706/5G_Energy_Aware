@@ -84,10 +84,20 @@ Validate configuration without starting full training:
 python3 scripts/train_m9_2.py
 ```
 
-Explicitly start the calibration/full runner on a training machine:
+Explicitly run the complete calibration, tuning, and five-seed pipeline on a
+training machine:
 
 ```bash
 python3 scripts/train_m9_2.py --confirm-full-training
+```
+
+Run only one phase when continuing work on Colab:
+
+```bash
+python3 scripts/train_m9_2.py --phase tuning --confirm-full-training
+python3 scripts/train_m9_2.py --phase full \
+  --selected-config-manifest artifacts/m9_2/m9_2_full_study/<study_id>/study_manifest.json \
+  --confirm-full-training
 ```
 
 ### Test Suite

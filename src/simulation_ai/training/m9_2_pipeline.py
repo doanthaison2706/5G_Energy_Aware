@@ -48,6 +48,8 @@ class M92FullTrainingConfig:
     clip_range: float = 0.2
     entropy_coefficient: float = 0.0
     ppo_epochs: int = 10
+    max_eval_qos_violation_steps: int = 5
+    max_eval_action_share: float = 0.98
     device: str = "auto"
 
     @property
@@ -106,6 +108,10 @@ class M92FullTrainingConfig:
             raise ValueError("clip_range must be in (0, 1)")
         if self.entropy_coefficient < 0.0 or self.ppo_epochs <= 0:
             raise ValueError("entropy_coefficient and ppo_epochs must be valid")
+        if self.max_eval_qos_violation_steps < 0:
+            raise ValueError("max_eval_qos_violation_steps must be non-negative")
+        if not 0.0 < self.max_eval_action_share <= 1.0:
+            raise ValueError("max_eval_action_share must be in (0, 1]")
 
 
 class FixedEvaluationSeed(gym.Wrapper):
@@ -163,7 +169,8 @@ class M92TrainingCallback(BaseCallback):
         "timestep", "mean_reward", "std_reward", "min_reward", "max_reward",
         "avg_energy_consumption_w", "avg_energy_saving_w", "avg_latency_ms",
         "max_latency_ms", "avg_drop_call_risk", "qos_violation_steps",
-        "switching_steps", "action_distribution", "episode_rewards",
+        "switching_steps", "top_action_share", "selection_eligible",
+        "action_distribution", "episode_rewards",
     )
 
     def __init__(
@@ -174,6 +181,8 @@ class M92TrainingCallback(BaseCallback):
         eval_episodes: int,
         eval_interval: int,
         checkpoint_interval: int,
+        max_eval_qos_violation_steps: int,
+        max_eval_action_share: float,
     ) -> None:
         super().__init__(verbose=0)
         self.run_dir = run_dir
@@ -181,7 +190,10 @@ class M92TrainingCallback(BaseCallback):
         self.eval_episodes = eval_episodes
         self.eval_interval = eval_interval
         self.checkpoint_interval = checkpoint_interval
+        self.max_eval_qos_violation_steps = max_eval_qos_violation_steps
+        self.max_eval_action_share = max_eval_action_share
         self.best_mean_reward = -np.inf
+        self.best_selection: dict[str, Any] | None = None
         self._next_eval = eval_interval
         self._next_checkpoint = checkpoint_interval
         self._train_file: Any = None
@@ -274,10 +286,32 @@ class M92TrainingCallback(BaseCallback):
                 current = _empty_episode()
 
         row = _evaluation_row(episodes, timestep=self.num_timesteps)
+        action_distribution = json.loads(str(row["action_distribution"]))
+        total_actions = sum(action_distribution.values())
+        top_action_share = (
+            max(action_distribution.values(), default=0) / total_actions
+            if total_actions
+            else 1.0
+        )
+        eligible = (
+            int(row["qos_violation_steps"])
+            <= self.max_eval_qos_violation_steps
+            and top_action_share <= self.max_eval_action_share
+        )
+        row["top_action_share"] = top_action_share
+        row["selection_eligible"] = eligible
         self._eval_writer.writerow(row)
         self._eval_file.flush()
-        if float(row["mean_reward"]) > self.best_mean_reward:
+        if eligible and float(row["mean_reward"]) > self.best_mean_reward:
             self.best_mean_reward = float(row["mean_reward"])
+            self.best_selection = {
+                "timestep": int(row["timestep"]),
+                "mean_reward": float(row["mean_reward"]),
+                "std_reward": float(row["std_reward"]),
+                "qos_violation_steps": int(row["qos_violation_steps"]),
+                "switching_steps": int(row["switching_steps"]),
+                "top_action_share": top_action_share,
+            }
             self._save_pair("best_model")
             source = self.run_dir / "best_model_vec_normalize.pkl"
             source.replace(self.run_dir / "best_vec_normalize.pkl")
@@ -332,6 +366,8 @@ def run_m9_2_full_training(
         eval_episodes=len(config.evaluation_seeds),
         eval_interval=config.eval_interval,
         checkpoint_interval=config.checkpoint_interval,
+        max_eval_qos_violation_steps=config.max_eval_qos_violation_steps,
+        max_eval_action_share=config.max_eval_action_share,
     )
     model = PPO(
         "MlpPolicy", train_env, seed=config.training_seed, device=config.device,
@@ -359,6 +395,7 @@ def run_m9_2_full_training(
     _write_manifest(
         manifest_path, run_dir.name, config, status="completed",
         trained_timesteps=trained_timesteps, best_mean_reward=best_reward,
+        best_selection=callback.best_selection,
     )
     return M92TrainingResult(
         run_dir=run_dir,
@@ -462,6 +499,7 @@ def _write_manifest(
     status: str,
     trained_timesteps: int = 0,
     best_mean_reward: float | None = None,
+    best_selection: dict[str, Any] | None = None,
 ) -> None:
     manifest = {
         "milestone": "M9.2", "purpose": "full PPO training", "status": status,
@@ -469,6 +507,7 @@ def _write_manifest(
         "training_config": asdict(config), "simulation_config": asdict(V0_CONFIG),
         "training_environment_seeds": config.training_environment_seeds,
         "trained_timesteps": trained_timesteps, "best_mean_reward": best_mean_reward,
+        "best_selection": best_selection,
         "versions": {
             package: importlib.metadata.version(package)
             for package in ("stable-baselines3", "gymnasium", "numpy", "torch")

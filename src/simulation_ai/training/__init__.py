@@ -17,6 +17,13 @@ from .m9_2_pipeline import (
     make_m9_2_training_env,
     run_m9_2_full_training,
 )
+from .m9_2_study import (
+    M92StudyConfig,
+    M92StudyResult,
+    default_m9_2_tuning_configs,
+    load_m9_2_selected_config,
+    run_m9_2_study,
+)
 
 __all__ = [
     "FixedEvaluationSeed",
@@ -25,11 +32,16 @@ __all__ = [
     "M91TrainingResult",
     "M92FullTrainingConfig",
     "M92TrainingResult",
+    "M92StudyConfig",
+    "M92StudyResult",
     "ReproducibleEpisodeSeed",
     "make_m9_2_evaluation_env",
     "make_m9_2_training_env",
     "make_m9_1_training_env",
     "run_m9_1_tiny_training",
     "run_m9_2_full_training",
+    "default_m9_2_tuning_configs",
+    "load_m9_2_selected_config",
+    "run_m9_2_study",
     "summarize_m9_1_metrics",
 ]

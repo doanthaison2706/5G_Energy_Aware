@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import json
 
 import numpy as np
 import pytest
@@ -11,8 +12,12 @@ from simulation_ai.envs import make_v0_env
 from simulation_ai.training import (
     FixedEvaluationSeed,
     M92FullTrainingConfig,
+    M92StudyConfig,
+    default_m9_2_tuning_configs,
+    load_m9_2_selected_config,
     make_m9_2_evaluation_env,
     make_m9_2_training_env,
+    run_m9_2_study,
 )
 
 
@@ -92,3 +97,39 @@ def test_m9_2_env_factories_do_not_train_and_keep_eval_normalization_frozen() ->
     finally:
         train_env.close()
         eval_env.close()
+
+
+def test_m9_2_study_requires_five_independent_final_seeds() -> None:
+    with pytest.raises(ValueError):
+        M92StudyConfig(final_training_seeds=(1, 2, 3, 4)).validate()
+    with pytest.raises(ValueError, match="independent"):
+        M92StudyConfig(final_training_seeds=(42, 142, 242, 342, 442)).validate()
+
+
+def test_m9_2_full_phase_requires_selected_tuning_config() -> None:
+    with pytest.raises(ValueError, match="selected tuning config"):
+        run_m9_2_study(phase="full")
+
+
+def test_m9_2_tuning_configs_share_evaluation_protocol() -> None:
+    configs = default_m9_2_tuning_configs(M92StudyConfig())
+
+    assert len(configs) == 4
+    assert len({config.experiment_id for config in configs}) == len(configs)
+    assert len({config.evaluation_seeds for config in configs}) == 1
+    assert all(config.total_timesteps == 200_000 for config in configs)
+    for config in configs:
+        config.validate()
+
+
+def test_m9_2_loads_selected_config_from_study_manifest(tmp_path) -> None:
+    config = replace(M92FullTrainingConfig(), learning_rate=1e-4)
+    manifest_path = tmp_path / "study_manifest.json"
+    manifest_path.write_text(
+        json.dumps({"selected_training_config": config.__dict__}),
+        encoding="utf-8",
+    )
+
+    loaded = load_m9_2_selected_config(manifest_path)
+
+    assert loaded == config
