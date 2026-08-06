@@ -100,6 +100,35 @@ python3 scripts/train_m9_2.py --phase full \
   --confirm-full-training
 ```
 
+#### Colab / remote training (canonical runner)
+
+Use the same runner for every M9.2 phase and write artifacts to persistent
+storage. First run the bounded tuning phase:
+
+```bash
+python3 scripts/train_m9_2.py \
+  --phase tuning \
+  --output-root /content/drive/MyDrive/5g_training_artifacts \
+  --study-id m9_2_colab_YYYYMMDD \
+  --confirm-full-training
+```
+
+Review its printed `study_dir` and use that tuning manifest to launch the five
+independent final runs:
+
+```bash
+python3 scripts/train_m9_2.py \
+  --phase full \
+  --output-root /content/drive/MyDrive/5g_training_artifacts \
+  --study-id m9_2_colab_YYYYMMDD \
+  --selected-config-manifest /content/drive/MyDrive/5g_training_artifacts/m9_2_colab_YYYYMMDD/<tuning-study-id>/study_manifest.json \
+  --confirm-full-training
+```
+
+The full phase writes `official_model.zip` and its paired
+`official_vec_normalize.pkl`. Review the study metrics and run `pytest -q`
+before marking M9.2 complete.
+
 ### Test Suite
 
 ```bash

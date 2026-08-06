@@ -16,4 +16,10 @@ __pycache__/
 .pytest_cache/
 
 viettel_simulator_analysis_updated.md
-*.json
+
+# Local notebooks can embed large outputs, credentials, or Drive paths.
+*.ipynb
+
+# Keep repository documentation in docs/; ignore ad-hoc Markdown at the root.
+/*.md
+!README.md

@@ -1,4 +1,4 @@
-"""Validate or explicitly launch remote-only M9.2 training phases."""
+"""Single entry point for reproducible remote/Colab M9.2 training."""
 
 from __future__ import annotations
 
@@ -39,8 +39,46 @@ def main() -> None:
         type=Path,
         help="study/run manifest supplying the tuned config for --phase full",
     )
+    parser.add_argument(
+        "--output-root",
+        type=Path,
+        default=Path("artifacts/m9_2"),
+        help=(
+            "persistent root for study artifacts; on Colab use a Google Drive "
+            "path such as /content/drive/MyDrive/5g_training_artifacts"
+        ),
+    )
+    parser.add_argument(
+        "--study-id",
+        default="m9_2_full_study",
+        help="one simple directory name identifying this study",
+    )
+    parser.add_argument(
+        "--tuning-timesteps",
+        type=int,
+        default=200_000,
+        help="timesteps for each bounded tuning run",
+    )
+    parser.add_argument(
+        "--final-timesteps",
+        type=int,
+        default=500_000,
+        help="timesteps for each independent final-seed run",
+    )
+    parser.add_argument(
+        "--final-training-seeds",
+        type=int,
+        nargs="+",
+        default=(142, 242, 342, 442, 542),
+        help="at least five distinct seeds; all must differ from the tuning seed",
+    )
     args = parser.parse_args()
-    config = M92StudyConfig()
+    config = M92StudyConfig(
+        study_id=args.study_id,
+        tuning_timesteps=args.tuning_timesteps,
+        final_timesteps=args.final_timesteps,
+        final_training_seeds=tuple(args.final_training_seeds),
+    )
     config.validate()
     selected_config = (
         load_m9_2_selected_config(args.selected_config_manifest)
@@ -53,6 +91,7 @@ def main() -> None:
         json.dumps(
             {
                 "phase": args.phase,
+                "output_root": str(args.output_root),
                 "study_config": asdict(config),
                 "selected_training_config": (
                     asdict(selected_config) if selected_config else None
@@ -66,6 +105,7 @@ def main() -> None:
         print("Use --confirm-full-training only on the remote training machine.")
         return
     result = run_m9_2_study(
+        output_root=args.output_root,
         phase=args.phase,
         study_config=config,
         selected_config=selected_config,
@@ -73,6 +113,13 @@ def main() -> None:
     print(f"study_dir={result.study_dir}")
     print(f"runs={len(result.runs)}")
     print(f"official_model={result.official_model_path}")
+    print(f"official_vec_normalize={result.official_vec_normalize_path}")
+    if args.phase in {"full", "all"}:
+        print("m9_2_evidence=ready_for_review")
+        print(
+            "Review the study manifest and metrics before declaring M9.2 complete; "
+            "then run pytest -q."
+        )
 
 
 if __name__ == "__main__":
