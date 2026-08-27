@@ -50,6 +50,6 @@ def test_all_scenarios_have_unique_immutable_ids_and_can_step() -> None:
     for scenario_name in scenario_names:
         simulator = V0Simulator(scenario_name, seed=7)
         simulator.reset(seed=7)
-        result = simulator.step(0)
+        result = simulator.step(simulator.action_mapping.decode(0))
         assert result.done is False
         assert result.info["step"] == 0

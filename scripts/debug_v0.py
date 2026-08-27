@@ -66,7 +66,7 @@ def debug_control_loop() -> None:
     print_kv("observation_finite", bool(np.all(np.isfinite(observation))))
     print_kv("action_space_size", simulator.action_space_size)
 
-    actions = [
+    action_indices = [
         simulator.action_mapping.encode(0.5, OperationMode.GREEN),
         simulator.action_mapping.encode(0.8, OperationMode.BALANCED),
         simulator.action_mapping.encode(1.0, OperationMode.PERFORMANCE),
@@ -78,11 +78,11 @@ def debug_control_loop() -> None:
         f"{'load':>6} {'prb':>6} {'lat_ms':>8} {'drop':>6} "
         f"{'energy_w':>9} {'reward':>8}"
     )
-    for action in actions:
-        result = simulator.step(action)
+    for action_index in action_indices:
+        result = simulator.step(simulator.action_mapping.decode(action_index))
         info = result.info
         print(
-            f"{info['step']:>4} {action:>7} {info['applied_action']['action_index']:>7} "
+            f"{info['step']:>4} {action_index:>7} {info['applied_action']['action_index']:>7} "
             f"{info['applied_action']['operation_mode']:<12} "
             f"{info['applied_action']['power_level']:>5.1f} "
             f"{info['traffic']['traffic_load']:>6.2f} "
@@ -98,8 +98,8 @@ def debug_reward() -> None:
     print_section("Reward Components")
     simulator = V0Simulator("indoor_hotspot", config=V0_CONFIG, seed=42)
     simulator.reset(seed=42)
-    action = simulator.action_mapping.encode(0.5, OperationMode.GREEN)
-    result = simulator.step(action)
+    action_index = simulator.action_mapping.encode(0.5, OperationMode.GREEN)
+    result = simulator.step(simulator.action_mapping.decode(action_index))
     reward = result.info["reward"]
     for key in (
         "energy_saving_term",

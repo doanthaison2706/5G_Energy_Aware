@@ -59,7 +59,8 @@ def main() -> None:
     for step in range(steps):
         assert isinstance(simulator.current_state, V0SimulatorState)
         traffic_load = simulator.current_state.traffic.traffic_load
-        result = simulator.step(static_v0_policy(action_mapping, traffic_load))
+        action_index = static_v0_policy(action_mapping, traffic_load)
+        result = simulator.step(action_mapping.decode(action_index))
         traffic = result.info["traffic"]
         action = result.info["action"]
         network = result.info["network_metrics"]

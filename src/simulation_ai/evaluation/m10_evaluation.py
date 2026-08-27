@@ -181,8 +181,8 @@ def _evaluate_policy_factory(
         episode_reward = 0.0
         while True:
             assert simulator.current_state is not None
-            action = int(policy(observation.copy(), simulator.current_state))
-            result = simulator.step(action)
+            action_index = int(policy(observation.copy(), simulator.current_state))
+            result = simulator.step(simulator.action_mapping.decode(action_index))
             network = result.info["network_metrics"]
             energy_info = result.info["energy_metrics"]
             reward_info = result.info["reward"]
@@ -193,7 +193,7 @@ def _evaluate_policy_factory(
             max_latency = max(max_latency, float(network["latency_ms"]))
             qos_steps += int(reward_info["qos_violation_penalty"] > 0.0)
             switching_steps += int(reward_info["switching_penalty"] > 0.0)
-            actions[action] = actions.get(action, 0) + 1
+            actions[action_index] = actions.get(action_index, 0) + 1
             total_steps += 1
             observation = result.observation
             if result.done:

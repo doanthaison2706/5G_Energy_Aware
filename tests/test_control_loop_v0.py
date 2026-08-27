@@ -26,7 +26,7 @@ def test_step_queues_action_then_applies_it_on_next_transition() -> None:
     simulator.reset(seed=42)
 
     green_action = simulator.action_mapping.encode(0.5, OperationMode.GREEN)
-    first_result = simulator.step(green_action)
+    first_result = simulator.step(simulator.action_mapping.decode(green_action))
 
     assert first_result.observation.shape == (V0_CONFIG.observation_dim,)
     assert np.all(np.isfinite(first_result.observation))
@@ -42,7 +42,7 @@ def test_step_queues_action_then_applies_it_on_next_transition() -> None:
     assert simulator.pending_action.operation_mode == OperationMode.GREEN
 
     balanced_action = simulator.action_mapping.encode(0.8, OperationMode.BALANCED)
-    second_result = simulator.step(balanced_action)
+    second_result = simulator.step(simulator.action_mapping.decode(balanced_action))
 
     assert second_result.info["step"] == 1
     assert second_result.info["applied_action"]["action_index"] == green_action
@@ -77,10 +77,11 @@ def test_step_after_episode_done_raises() -> None:
     simulator = V0Simulator("indoor_hotspot", config=V0_CONFIG, seed=42)
     simulator.reset(seed=42)
     green_action = simulator.action_mapping.encode(0.5, OperationMode.GREEN)
+    decoded_green_action = simulator.action_mapping.decode(green_action)
 
     for _ in range(simulator.episode_steps):
-        result = simulator.step(green_action)
+        result = simulator.step(decoded_green_action)
 
     assert result.done
     with pytest.raises(RuntimeError):
-        simulator.step(green_action)
+        simulator.step(decoded_green_action)

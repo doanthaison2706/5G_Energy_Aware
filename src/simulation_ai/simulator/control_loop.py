@@ -137,8 +137,8 @@ class V0Simulator:
         )
         return self.current_state.observation.copy()
 
-    def step(self, action_index: int) -> V0StepResult:
-        """Execute one simulation timestep with a discrete V0 action."""
+    def step(self, requested_action: int | np.integer | DecodedAction) -> V0StepResult:
+        """Execute one simulation timestep from a Discrete(33) action index."""
 
         self._require_reset()
         assert self.traffic_series is not None
@@ -149,10 +149,14 @@ class V0Simulator:
         assert self.current_state is not None
         assert self.current_user_state is not None
 
+        # The public simulator API receives the same discrete action index as
+        # Gymnasium. Decode it once at the boundary before using control fields.
+        if isinstance(requested_action, (int, np.integer)):
+            requested_action = self.action_mapping.decode(int(requested_action))
+
         if self.current_step >= self.traffic_series.episode_steps:
             raise RuntimeError("Episode is done. Call reset() before stepping again.")
 
-        requested_action = self.action_mapping.decode(action_index)
         assert self.pending_action is not None
         # Reference timing: the request at t is queued; the action already
         # pending from t-1 governs KPI, energy and reward at t.
@@ -247,8 +251,8 @@ class V0Simulator:
 
         while True:
             assert self.current_state is not None
-            action_index = policy(observation.copy(), self.current_state)
-            result = self.step(action_index)
+            requested_action = policy(observation.copy(), self.current_state)
+            result = self.step(self.action_mapping.decode(requested_action))
             metrics = result.info["network_metrics"]
             energy = result.info["energy_metrics"]
 

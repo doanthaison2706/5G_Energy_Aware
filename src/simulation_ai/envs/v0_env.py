@@ -68,7 +68,8 @@ class V0GymEnv(gym.Env[np.ndarray, int]):
                 f"action must be in Discrete({self.action_space.n}), got {action}"
             )
 
-        result = self.simulator.step(int(action))
+        decoded_action = self.simulator.action_mapping.decode(int(action))
+        result = self.simulator.step(decoded_action)
         self._validate_observation(result.observation)
         if not np.isfinite(result.reward):
             raise ValueError(f"reward must be finite, got {result.reward}")
