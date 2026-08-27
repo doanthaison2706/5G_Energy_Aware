@@ -22,11 +22,11 @@ Hotspot.
 - Discrete joint power/mode action abstraction.
 - Static baseline và rule-based baseline.
 - PPO pipeline nhỏ M9.1.
-- M9.2 runner và một calibration run.
+- M9.2 hoàn thành: tuning, full training trên năm seed và official PPO
+  checkpoint.
 
 ### Đang thực hiện
 
-- Tuning M9.2 và independent multi-seed training.
 - Telecom Core alignment và audit tài liệu.
 
 ### Dự kiến trong V0

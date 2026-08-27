@@ -104,7 +104,9 @@ def test_m9_1_tiny_training_creates_loadable_artifacts(tmp_path) -> None:
     assert manifest["purpose"] == "tiny PPO pipeline smoke validation"
     assert manifest["run_id"] == result.run_dir.name
     assert manifest["training_config"]["device"] == "cpu"
-    assert manifest["simulation_config"]["version"] == "V0"
+    assert manifest["simulation_config"]["version"] == "V0_P0"
+    assert manifest["simulation_config"]["telecom_core_version"] == "p0-delay-v1"
+    assert manifest["scenario_identity"]["scenario_id"] == "indoor_hotspot"
     assert manifest["simulation_config"]["training"]["algorithm"] == "PPO"
     assert manifest["trained_timesteps"] == 128
     assert manifest["metrics_rows"] == 128

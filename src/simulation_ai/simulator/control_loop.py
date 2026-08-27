@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from simulation_ai.actions import ActionMapping, DecodedAction
+from simulation_ai.actions import ActionMapping, CoreControl, DecodedAction
 from simulation_ai.config import OperationMode, SimulationConfig, V0_CONFIG
 from simulation_ai.energy import EnergyMetrics, EnergyModel
 from simulation_ai.mobility import MobilityModel, UserState
@@ -84,6 +84,8 @@ class V0Simulator:
         self.current_state: V0SimulatorState | None = None
         self.current_user_state: UserState | None = None
         self.previous_action: DecodedAction | None = None
+        self.previous_control: CoreControl | None = None
+        self.pending_action: DecodedAction | None = None
         self.current_step = 0
 
     @property
@@ -120,6 +122,8 @@ class V0Simulator:
         self.reward_fn = V0RewardFunction(self.config.reward, self.scenario)
         self.current_step = 0
         self.previous_action = self.initial_action
+        self.previous_control = self.initial_action.as_core_control()
+        self.pending_action = self.initial_action
 
         first_traffic = self.traffic_series.get_step(0)
         user_state = self.mobility.reset(active_count=first_traffic.ue_count, seed=self.seed)
@@ -148,20 +152,25 @@ class V0Simulator:
         if self.current_step >= self.traffic_series.episode_steps:
             raise RuntimeError("Episode is done. Call reset() before stepping again.")
 
-        action = self.action_mapping.decode(action_index)
+        requested_action = self.action_mapping.decode(action_index)
+        assert self.pending_action is not None
+        # Reference timing: the request at t is queued; the action already
+        # pending from t-1 governs KPI, energy and reward at t.
+        applied_action = self.pending_action
+        applied_control = applied_action.as_core_control()
         traffic = self.current_state.traffic
         radio_result = self.radio.evaluate(
             layout=self.mobility.layout,
             user_state=self.current_user_state,
-            power_level=action.power_level,
+            power_level=applied_control.power_ratio,
             traffic_load=traffic.traffic_load,
             traffic_demand_bps=traffic.traffic_demand_bps,
         )
         energy_metrics = self.energy.evaluate(
-            action=action,
+            control=applied_control,
             traffic_load=traffic.traffic_load,
             step=self.current_step,
-            previous_action=self.previous_action,
+            previous_control=self.previous_control,
         )
         reward_breakdown = self.reward_fn.evaluate(
             radio_result.metrics,
@@ -170,11 +179,13 @@ class V0Simulator:
         transition_observation = self._build_observation(
             radio_result.metrics,
             energy_metrics,
-            action,
+            applied_action,
         )
 
         transition_step = self.current_step
-        self.previous_action = action
+        self.previous_action = applied_action
+        self.previous_control = applied_control
+        self.pending_action = requested_action
         self.current_step += 1
         done = self.current_step >= self.traffic_series.episode_steps
 
@@ -184,7 +195,7 @@ class V0Simulator:
                 step=transition_step,
                 observation=observation,
                 traffic=traffic,
-                action=action,
+                action=applied_action,
                 network_metrics=radio_result.metrics,
                 energy_metrics=energy_metrics,
                 reward_breakdown=reward_breakdown,
@@ -199,7 +210,7 @@ class V0Simulator:
                 step=self.current_step,
                 traffic=next_traffic,
                 user_state=self.current_user_state,
-                action=action,
+                action=requested_action,
                 reward_breakdown=reward_breakdown,
             )
             observation = self.current_state.observation
@@ -210,7 +221,8 @@ class V0Simulator:
             done=done,
             info=self._build_info(
                 traffic=traffic,
-                action=action,
+                requested_action=requested_action,
+                applied_action=applied_action,
                 radio_result=radio_result,
                 energy_metrics=energy_metrics,
                 reward_breakdown=reward_breakdown,
@@ -282,10 +294,10 @@ class V0Simulator:
             traffic_demand_bps=traffic.traffic_demand_bps,
         )
         energy_metrics = self.energy.evaluate(
-            action=action,
+            control=action.as_core_control(),
             traffic_load=traffic.traffic_load,
             step=step,
-            previous_action=None,
+            previous_control=None,
         )
         observation = self._build_observation(
             radio_result.metrics,
@@ -329,7 +341,8 @@ class V0Simulator:
     def _build_info(
         *,
         traffic: TrafficSnapshot,
-        action: DecodedAction,
+        requested_action: DecodedAction,
+        applied_action: DecodedAction,
         radio_result: RadioResult,
         energy_metrics: EnergyMetrics,
         reward_breakdown: RewardBreakdown,
@@ -342,12 +355,11 @@ class V0Simulator:
                 "traffic_demand_bps": traffic.traffic_demand_bps,
                 "mobility_event": traffic.mobility_event,
             },
-            "action": {
-                "action_index": action.action_index,
-                "power_level": action.power_level,
-                "operation_mode": action.operation_mode.name,
-                "operation_mode_index": action.operation_mode_index,
-            },
+            # Retain ``action`` as the Gymnasium request for compatibility.
+            # All metrics in this record were generated by ``applied_action``.
+            "action": V0Simulator._action_info(requested_action),
+            "requested_action": V0Simulator._action_info(requested_action),
+            "applied_action": V0Simulator._action_info(applied_action),
             "network_metrics": {
                 "prb_usage": radio_result.metrics.prb_usage,
                 "cpu_usage": radio_result.metrics.cpu_usage,
@@ -376,6 +388,15 @@ class V0Simulator:
                 "prb_usage_violation": reward_breakdown.prb_usage_violation,
                 "cpu_usage_violation": reward_breakdown.cpu_usage_violation,
             },
+        }
+
+    @staticmethod
+    def _action_info(action: DecodedAction) -> dict[str, Any]:
+        return {
+            "action_index": action.action_index,
+            "power_level": action.power_level,
+            "operation_mode": action.operation_mode.name,
+            "operation_mode_index": action.operation_mode_index,
         }
 
     def _require_reset(self) -> None:

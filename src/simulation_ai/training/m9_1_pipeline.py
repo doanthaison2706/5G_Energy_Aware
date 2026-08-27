@@ -21,6 +21,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from simulation_ai.config import V0_CONFIG
 from simulation_ai.envs import make_v0_env
+from simulation_ai.scenarios import load_scenario
 
 
 @dataclass(frozen=True)
@@ -362,6 +363,7 @@ def _write_manifest(
         "created_at_utc": datetime.now(UTC).isoformat(),
         "training_config": asdict(config),
         "simulation_config": asdict(V0_CONFIG),
+        "scenario_identity": _scenario_identity(config.scenario),
         "trained_timesteps": trained_timesteps,
         "metrics_rows": metrics_rows,
         "predicted_action": predicted_action,
@@ -398,3 +400,13 @@ def _get_git_commit() -> str | None:
     except (OSError, subprocess.CalledProcessError):
         return None
     return result.stdout.strip() or None
+
+
+def _scenario_identity(scenario: str | Path | dict[str, Any]) -> dict[str, str]:
+    """Record the immutable scenario ID alongside the experiment input."""
+
+    normalized = scenario if isinstance(scenario, dict) else load_scenario(scenario)
+    return {
+        "scenario_id": str(normalized["scenario_id"]),
+        "scenario_name": str(normalized["name"]),
+    }

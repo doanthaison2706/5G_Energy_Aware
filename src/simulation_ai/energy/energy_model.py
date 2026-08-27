@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from simulation_ai.actions import DecodedAction
+from simulation_ai.actions import CoreControl
 from simulation_ai.config import OperationMode
 
 
@@ -72,17 +72,17 @@ class EnergyModel:
 
     def evaluate(
         self,
-        action: DecodedAction,
+        control: CoreControl,
         traffic_load: float,
         step: int,
-        previous_action: DecodedAction | None = None,
+        previous_control: CoreControl | None = None,
     ) -> EnergyMetrics:
-        """Calculate energy metrics for one decoded action."""
+        """Calculate energy metrics for one domain control command."""
 
         time_of_day = self.time_of_day(step)
         solar_power_available_w = self.solar_power_available_w(step)
         baseline_power_w = self.baseline_power_w()
-        consumption_power_w = self.consumption_power_w(action, traffic_load)
+        consumption_power_w = self.consumption_power_w(control, traffic_load)
         energy_saving_w = max(0.0, baseline_power_w - consumption_power_w)
         normalizer = self.num_cells * max(self.max_power_w - self.idle_power_w, 1e-6)
         normalized_energy_saving = float(np.clip(energy_saving_w / normalizer, 0.0, 1.0))
@@ -92,7 +92,7 @@ class EnergyModel:
         grid_energy_kwh = grid_power_w * self.time_step_s / 3_600_000.0
         grid_cost = grid_energy_kwh * self.grid_price_per_kwh
         carbon_emission_kg = grid_energy_kwh * self.carbon_intensity_kg_per_kwh
-        switching_penalty = self.switching_penalty(action, previous_action)
+        switching_penalty = self.switching_penalty(control, previous_control)
 
         return EnergyMetrics(
             baseline_power_w=baseline_power_w,
@@ -113,11 +113,11 @@ class EnergyModel:
 
         return self.num_cells * self.max_power_w
 
-    def consumption_power_w(self, action: DecodedAction, traffic_load: float) -> float:
+    def consumption_power_w(self, control: CoreControl, traffic_load: float) -> float:
         """Base Power + Dynamic Power adjusted by operation mode."""
 
-        mode = action.operation_mode
-        power_level = float(np.clip(action.power_level, 0.0, 1.0))
+        mode = control.energy_profile
+        power_level = float(np.clip(control.power_ratio, 0.0, 1.0))
         load = float(np.clip(traffic_load, 0.0, 1.0))
 
         base_power = self.idle_power_w * self.MODE_BASE_MULTIPLIER[mode]
@@ -144,16 +144,16 @@ class EnergyModel:
 
     def switching_penalty(
         self,
-        action: DecodedAction,
-        previous_action: DecodedAction | None,
+        control: CoreControl,
+        previous_control: CoreControl | None,
     ) -> float:
-        if previous_action is None:
+        if previous_control is None:
             return 0.0
 
         power_weight = float(self._get_reward("power_switch_penalty", 1.0))
         mode_weight = float(self._get_reward("mode_switch_penalty", 1.0))
-        power_delta = abs(action.power_level - previous_action.power_level)
-        mode_changed = float(action.operation_mode != previous_action.operation_mode)
+        power_delta = abs(control.power_ratio - previous_control.power_ratio)
+        mode_changed = float(control.energy_profile != previous_control.energy_profile)
         return power_weight * power_delta + mode_weight * mode_changed
 
     def _get_scenario(self, name: str, default: Any) -> Any:

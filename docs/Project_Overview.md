@@ -75,17 +75,15 @@ static baseline và PPO pipeline trước khi mở rộng scenario và evaluatio
 - Mapping 33 action rời rạc: 11 power level x 3 operation mode.
 - Static baseline policy.
 - Pipeline PPO nhỏ M9.1.
-- Full-training runner M9.2 và một calibration run đã hoàn thành.
+- M9.2 hoàn thành: tuning, full training trên năm seed độc lập và official PPO
+  checkpoint đã được audit.
 
 ### Đang thực hiện
 
-- Tuning M9.2 và huấn luyện PPO độc lập trên nhiều seed.
-- Review hành vi calibration, gồm rủi ro policy gần-static.
 - Alignment Telecom Core V0 với Viettel-like behavior.
 
 ### Dự kiến trong V0
 
-- Hoàn thành M9.2 theo acceptance criteria đã công bố.
 - M10 đánh giá với static baseline và rule-based baseline.
 - Báo cáo đánh giá V0 có thể tái lập và nêu rõ giới hạn.
 - Validate scenario bổ sung trước khi claim multi-scenario.

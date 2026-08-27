@@ -21,7 +21,7 @@ def test_reset_returns_valid_initial_state() -> None:
     assert simulator.previous_action.operation_mode == OperationMode.PERFORMANCE
 
 
-def test_step_updates_state_reward_and_previous_action() -> None:
+def test_step_queues_action_then_applies_it_on_next_transition() -> None:
     simulator = V0Simulator("indoor_hotspot", config=V0_CONFIG, seed=42)
     simulator.reset(seed=42)
 
@@ -33,15 +33,19 @@ def test_step_updates_state_reward_and_previous_action() -> None:
     assert np.isfinite(first_result.reward)
     assert first_result.info["step"] == 0
     assert first_result.info["action"]["action_index"] == green_action
-    assert first_result.info["reward"]["switching_penalty"] > 0.0
+    assert first_result.info["applied_action"]["operation_mode"] == "PERFORMANCE"
+    assert first_result.info["reward"]["switching_penalty"] == 0.0
     assert simulator.current_step == 1
     assert simulator.previous_action is not None
-    assert simulator.previous_action.operation_mode == OperationMode.GREEN
+    assert simulator.previous_action.operation_mode == OperationMode.PERFORMANCE
+    assert simulator.pending_action is not None
+    assert simulator.pending_action.operation_mode == OperationMode.GREEN
 
     balanced_action = simulator.action_mapping.encode(0.8, OperationMode.BALANCED)
     second_result = simulator.step(balanced_action)
 
     assert second_result.info["step"] == 1
+    assert second_result.info["applied_action"]["action_index"] == green_action
     assert second_result.info["reward"]["switching_penalty"] > 0.0
     assert not second_result.done
 

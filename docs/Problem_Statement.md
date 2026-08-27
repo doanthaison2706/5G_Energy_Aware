@@ -7,9 +7,9 @@ không gây suy giảm QoS vượt ngưỡng chấp nhận. Viettel Energy Savin
 cung cấp reference behavior để Telecom Core của dự án được reverse-engineer và
 tái triển khai bằng Python.
 
-Dự án không bắt đầu bằng cách tự nghĩ một simulator viễn thông mới. Dự án ưu
-tiên xây dựng và validate Viettel-like core, đóng gói core qua Gymnasium, sau đó
-dùng nền tảng này để nghiên cứu điều khiển bằng AI.
+Dự án không bắt đầu từ một simulator viễn thông tự bịa. Dự án ưu tiên xây dựng
+và validate Viettel-like core, đóng gói core qua Gymnasium, sau đó dùng nền
+tảng này để nghiên cứu điều khiển bằng AI.
 
 ## Bài toán kỹ thuật
 
@@ -17,6 +17,9 @@ Bài toán trước mắt là xây dựng môi trường Python/Gymnasium có th
 đó core transition, tác động của power control, tín hiệu QoS và reward behavior
 được alignment đủ tốt với Viettel Challenge behavior đã reverse-engineer để
 phục vụ thí nghiệm AI có kiểm soát.
+
+Action delay 1 step là một phần của reference behavior, nên đây là mismatch cần
+sửa chứ không phải khác biệt nên giữ lâu dài trong V0.
 
 V0 xử lý bài toán này trước trên Indoor Hotspot. Indoor Hotspot là scenario
 validate có kiểm soát, không phải phạm vi cuối cùng.
@@ -44,6 +47,6 @@ Sau khi core và evaluation pipeline ổn định, dự án đặt câu hỏi:
 
 ## Ranh giới bằng chứng hiện tại
 
-Repository hiện mới cung cấp bằng chứng cho pipeline V0 và một calibration run.
+Repository hiện đã cung cấp bằng chứng cho pipeline V0 và M9.2 (không chỉ một calibration run).
 Chưa có bằng chứng rằng Reactive PPO vượt static baseline, forecast cải thiện
 vận hành hoặc kết quả tổng quát hóa qua nhiều scenario.

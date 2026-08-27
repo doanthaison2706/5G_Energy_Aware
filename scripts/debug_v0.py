@@ -74,7 +74,7 @@ def debug_control_loop() -> None:
 
     print()
     print(
-        f"{'step':>4} {'action':>6} {'mode':<12} {'power':>5} "
+        f"{'step':>4} {'request':>7} {'applied':>7} {'mode':<12} {'power':>5} "
         f"{'load':>6} {'prb':>6} {'lat_ms':>8} {'drop':>6} "
         f"{'energy_w':>9} {'reward':>8}"
     )
@@ -82,8 +82,9 @@ def debug_control_loop() -> None:
         result = simulator.step(action)
         info = result.info
         print(
-            f"{info['step']:>4} {action:>6} {info['action']['operation_mode']:<12} "
-            f"{info['action']['power_level']:>5.1f} "
+            f"{info['step']:>4} {action:>7} {info['applied_action']['action_index']:>7} "
+            f"{info['applied_action']['operation_mode']:<12} "
+            f"{info['applied_action']['power_level']:>5.1f} "
             f"{info['traffic']['traffic_load']:>6.2f} "
             f"{info['network_metrics']['prb_usage']:>6.2f} "
             f"{info['network_metrics']['latency_ms']:>8.2f} "

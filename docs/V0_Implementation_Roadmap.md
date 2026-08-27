@@ -29,7 +29,7 @@ multi-scenario evaluation đã hoàn chỉnh hoặc RAN realism rộng.
 | M7 | Validate environment | Đã triển khai |
 | M8 | Static baseline và rule-based baseline | Đã triển khai |
 | M9.1 | Validate PPO pipeline nhỏ | Đã triển khai |
-| M9.2 | Chất lượng và độ ổn định full PPO training | Đang thực hiện |
+| M9.2 | Chất lượng và độ ổn định full PPO training | Đã hoàn thành |
 | M10 | Reactive PPO so với baseline | Đang thực hiện: readiness framework đã triển khai |
 
 ## Khả năng V0 đã triển khai
@@ -43,17 +43,20 @@ multi-scenario evaluation đã hoàn chỉnh hoặc RAN realism rộng.
 - Gymnasium environment và validation test.
 - Static/rule-based baseline runner.
 - PPO smoke runner và full-training runner.
-- Một calibration run M9.2 đã hoàn thành.
+- M9.2 hoàn thành: tuning, full training trên năm seed và official checkpoint đã
+  được audit.
 - M10 readiness framework đánh giá baseline, toàn bộ fixed action và các điều
   kiện tối thiểu của Telecom Core trước khi so sánh PPO chính thức.
 
 ## Đang thực hiện
 
-### Hoàn thành M9.2
+### M9.2 đã hoàn thành
 
-Calibration run cho thấy full-training runner hoạt động và một PPO run đã cải
-thiện trong quá trình train. M9.2 vẫn chưa hoàn thành vì chưa có artifact cho
-tuning và independent multi-seed training bắt buộc.
+Tuning `tuning_rollout_1024` và năm final seed độc lập đã tạo official
+checkpoint cho M10. Artifact được chấp nhận là
+`artifacts/m9_2/20260806T061326Z_bb83e24c/official_model.zip` cùng
+`official_vec_normalize.pkl`; xem `M9_Completion_Summary.md` để có evidence,
+checksum và giới hạn runtime.
 
 ### Đồng bộ Telecom Core
 

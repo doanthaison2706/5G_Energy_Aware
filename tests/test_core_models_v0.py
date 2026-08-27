@@ -86,10 +86,14 @@ def test_energy_model_preserves_power_and_mode_ordering() -> None:
     mapping = ActionMapping.from_config(V0_CONFIG.action)
     energy = EnergyModel(scenario, V0_CONFIG.energy, V0_CONFIG.reward)
 
-    low_green = energy.evaluate(mapping.decode(mapping.encode(0.5, OperationMode.GREEN)), 0.5, 0)
-    high_green = energy.evaluate(mapping.decode(mapping.encode(0.8, OperationMode.GREEN)), 0.5, 0)
+    low_green = energy.evaluate(
+        mapping.decode(mapping.encode(0.5, OperationMode.GREEN)).as_core_control(), 0.5, 0
+    )
+    high_green = energy.evaluate(
+        mapping.decode(mapping.encode(0.8, OperationMode.GREEN)).as_core_control(), 0.5, 0
+    )
     high_performance = energy.evaluate(
-        mapping.decode(mapping.encode(0.8, OperationMode.PERFORMANCE)),
+        mapping.decode(mapping.encode(0.8, OperationMode.PERFORMANCE)).as_core_control(),
         0.5,
         0,
     )

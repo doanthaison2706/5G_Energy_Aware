@@ -23,3 +23,7 @@ viettel_simulator_analysis_updated.md
 # Keep repository documentation in docs/; ignore ad-hoc Markdown at the root.
 /*.md
 !README.md
+
+# Keep working notes and handoff context local until publication is intended.
+Agent.md
+docs/

@@ -6,18 +6,28 @@
 2. `Problem_Statement.md` - bài toán kỹ thuật và câu hỏi nghiên cứu.
 3. `System_Architecture.md` - kiến trúc và quyền sở hữu giữa ba lớp.
 4. `Telecom_Core_Boundary.md` - ranh giới Telecom Core với Gymnasium và AI.
-5. `Simulator_Design.md` - hành vi Telecom Core hiện tại và giới hạn.
-6. `Environment_spec.md` - contract Gymnasium V0 hiện tại.
-7. `Indoor_Hotspot_Technical_Design.md` - scenario kiểm soát đầu tiên.
-8. `viettel_simulator_analysis_updated.md` - reference behavior được
+5. `Telecom_Core_Fidelity_Contract.md` - chuẩn fidelity, nguồn/assumption,
+   backlog domain và validation gate cho Telecom Core.
+6. `Telecom_Core_Source_Registry.md` - provenance, assumption và validation
+   theo core release.
+7. `MDP_Formalization.md` - formal MDP/POMDP contract V0, reward và action timing.
+7. `Simulator_Design.md` - hành vi Telecom Core hiện tại và giới hạn.
+8. `Environment_spec.md` - contract Gymnasium V0 hiện tại.
+9. `Indoor_Hotspot_Technical_Design.md` - scenario kiểm soát đầu tiên.
+10. `viettel_simulator_analysis_updated.md` - reference behavior được
    reverse-engineer; không phải spec implementation Python hiện tại.
-9. `V0_Implementation_Roadmap.md` - trạng thái milestone và cổng hoàn thành V0.
-10. `M10_Evaluation_Readiness.md` - phạm vi runner kiểm tra sẵn sàng cho M10.
-11. `Roadmap.md` - lộ trình V0-V4.
-12. `Future.md` - nghiên cứu sau V0.
+11. `V0_Implementation_Roadmap.md` - trạng thái milestone và cổng hoàn thành V0.
+12. `M9_Completion_Summary.md` - trạng thái M9.1/M9.2, official checkpoint và
+    điều kiện bàn giao M10.
+13. `M10_Evaluation_Readiness.md` - phạm vi runner kiểm tra sẵn sàng cho M10.
+14. `Roadmap.md` - lộ trình V0-V4.
+15. `Future.md` - nghiên cứu sau V0.
+16. `P1_Formula_Research_Checklist.md` - checklist formula, source và
+    validation cho nâng cấp Telecom Core P1/P2.
 
-Các tài liệu M9 là kế hoạch thực thi và báo cáo bằng chứng chi tiết. Chúng không
-thay thế phạm vi và trạng thái project ở các tài liệu cấp cao phía trên.
+`M9_Completion_Summary.md` là bản tóm tắt evidence và handoff của milestone đã
+hoàn thành; tài liệu này không thay thế phạm vi và trạng thái project ở các tài
+liệu cấp cao phía trên.
 
 ## Quy tắc claim trong tài liệu
 

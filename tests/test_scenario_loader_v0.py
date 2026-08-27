@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from math import isclose
 
-from simulation_ai.scenarios import load_scenario
+from simulation_ai.scenarios import list_scenarios, load_scenario
+from simulation_ai.simulator import V0Simulator
 
 
 def assert_close(actual: float, expected: float) -> None:
@@ -34,3 +35,21 @@ def test_indoor_hotspot_scenario_is_normalized() -> None:
     assert_close(scenario["max_tx_power_dbm"], 23.0)
     assert_close(scenario["idle_power_w"], 15.0)
     assert_close(scenario["max_power_w"], 50.0)
+
+
+def test_all_scenarios_have_unique_immutable_ids_and_can_step() -> None:
+    """P0 gate: every shipped profile loads, resets and executes one step."""
+
+    scenario_names = list_scenarios()
+    assert len(scenario_names) == 8
+
+    scenario_ids = [load_scenario(name)["scenario_id"] for name in scenario_names]
+    assert len(scenario_ids) == len(set(scenario_ids))
+    assert "urban_macro_advanced" in scenario_ids
+
+    for scenario_name in scenario_names:
+        simulator = V0Simulator(scenario_name, seed=7)
+        simulator.reset(seed=7)
+        result = simulator.step(0)
+        assert result.done is False
+        assert result.info["step"] == 0

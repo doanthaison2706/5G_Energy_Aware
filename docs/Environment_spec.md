@@ -25,6 +25,12 @@ interface giống hệt.
 MDP = <S, A, R, gamma>
 ```
 
+`MDP_Formalization.md` là đặc tả canonical có thể audit cho state đầy đủ,
+observation, action, reward và timing. Cụ thể, 11 giá trị Gymnasium expose là
+aggregate observation của simulator-level MDP, không phải full Markov state;
+do đó interface policy V0 là POMDP. Tài liệu hiện tại giữ vai trò contract API
+và tóm tắt implementation.
+
 ### Quan sát
 
 V0 cung cấp aggregate observation 11 chiều:
@@ -149,12 +155,9 @@ evaluation trước khi được claim.
 - Random policy và fixed-policy rollout.
 - Static baseline và rule-based baseline.
 - PPO smoke pipeline.
-- Một calibration run M9.2.
+- M9.2 đã hoàn thành với tuning, training trên năm seed và official PPO
+  checkpoint.
 - M10 readiness framework cho baseline và sweep toàn bộ fixed action.
-
-### Đang thực hiện
-
-- Tuning M9.2 và independent multi-seed training.
 
 ### Dự kiến trong V0
 

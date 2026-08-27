@@ -21,6 +21,8 @@ from simulation_ai.baselines import (
     PerformanceModePolicy,
     RuleBasedTrafficPolicy,
 )
+from simulation_ai.config import V0_CONFIG
+from simulation_ai.scenarios import load_scenario
 from simulation_ai.simulator import V0Simulator, V0SimulatorState
 
 
@@ -51,6 +53,9 @@ class M10EvaluationReport:
     """Static/readiness evidence produced before official PPO comparison."""
 
     scenario: str
+    scenario_id: str
+    simulation_config_version: str
+    telecom_core_version: str
     seeds: tuple[int, ...]
     policies: tuple[M10PolicyMetrics, ...]
     best_fixed_action: int
@@ -71,7 +76,8 @@ def evaluate_m10_readiness(
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("M10 evaluation seeds must be non-empty and unique")
 
-    probe = V0Simulator(scenario, seed=seeds[0])
+    normalized_scenario = load_scenario(scenario)
+    probe = V0Simulator(normalized_scenario, seed=seeds[0])
     named_factories: tuple[tuple[str, str, Callable[[V0Simulator], Policy]], ...] = (
         ("performance", "m8_baseline", lambda sim: PerformanceModePolicy(sim.action_mapping)),
         ("balanced", "m8_baseline", lambda sim: BalancedModePolicy(sim.action_mapping)),
@@ -112,6 +118,9 @@ def evaluate_m10_readiness(
 
     return M10EvaluationReport(
         scenario=scenario,
+        scenario_id=str(normalized_scenario["scenario_id"]),
+        simulation_config_version=V0_CONFIG.version,
+        telecom_core_version=V0_CONFIG.telecom_core_version,
         seeds=seeds,
         policies=tuple(results),
         best_fixed_action=int(best_fixed.policy_name.rsplit("_", 1)[1]),

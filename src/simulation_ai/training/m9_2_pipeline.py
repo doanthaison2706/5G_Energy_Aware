@@ -25,6 +25,7 @@ from stable_baselines3.common.vec_env import (
 
 from simulation_ai.config import V0_CONFIG
 from simulation_ai.envs import make_v0_env
+from simulation_ai.scenarios import load_scenario
 from simulation_ai.training.m9_1_pipeline import ReproducibleEpisodeSeed
 
 
@@ -505,6 +506,7 @@ def _write_manifest(
         "milestone": "M9.2", "purpose": "full PPO training", "status": status,
         "run_id": run_id, "updated_at_utc": datetime.now(UTC).isoformat(),
         "training_config": asdict(config), "simulation_config": asdict(V0_CONFIG),
+        "scenario_identity": _scenario_identity(config.scenario),
         "training_environment_seeds": config.training_environment_seeds,
         "trained_timesteps": trained_timesteps, "best_mean_reward": best_mean_reward,
         "best_selection": best_selection,
@@ -525,3 +527,11 @@ def _get_git_commit() -> str | None:
     except (OSError, subprocess.CalledProcessError):
         return None
     return result.stdout.strip() or None
+
+
+def _scenario_identity(scenario: str) -> dict[str, str]:
+    normalized = load_scenario(scenario)
+    return {
+        "scenario_id": str(normalized["scenario_id"]),
+        "scenario_name": str(normalized["name"]),
+    }

@@ -157,7 +157,8 @@ class TrainingConfig:
 class SimulationConfig:
     """Complete V0 simulator configuration."""
 
-    version: str = "V0"
+    version: str = "V0_P0"
+    telecom_core_version: str = "p0-delay-v1"
     experiment_name: str = "v0_reactive_baseline"
     network: NetworkConfig = field(default_factory=NetworkConfig)
     energy: EnergyConfig = field(default_factory=EnergyConfig)

@@ -9,6 +9,20 @@ from simulation_ai.config import OPERATION_MODES, POWER_LEVELS, OperationMode
 
 
 @dataclass(frozen=True)
+class CoreControl:
+    """Domain control consumed by the Telecom Core.
+
+    This deliberately has no discrete action index.  RL wrappers may quantize
+    it, but the core only receives the physical power ratio and the temporary
+    V0 energy profile.  ``energy_profile`` remains until P1.5 removes the
+    experiment-specific mode from the energy model.
+    """
+
+    power_ratio: float
+    energy_profile: OperationMode
+
+
+@dataclass(frozen=True)
 class DecodedAction:
     """Decoded representation of one discrete action index."""
 
@@ -22,6 +36,14 @@ class DecodedAction:
         """Return [PowerLevel, OperationModeIndex] for PreviousAction_t."""
 
         return self.power_level, float(self.operation_mode_index)
+
+    def as_core_control(self) -> CoreControl:
+        """Translate the V0 discrete-wrapper action into a core command."""
+
+        return CoreControl(
+            power_ratio=self.power_level,
+            energy_profile=self.operation_mode,
+        )
 
 
 class ActionMapping:
