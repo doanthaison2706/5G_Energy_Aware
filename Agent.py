@@ -57,7 +57,8 @@ Luồng end-to-end hien tai:
 3. TrafficGenerator sinh episode traffic theo tung timestep.
 4. MobilityModel sinh user positions/active users.
 5. Policy hoac RL agent nhan observation 11 scalar va chon action_index.
-6. ActionMapping decode action_index thanh power_level + operation_mode.
+6. Gymnasium adapter dung ActionMapping decode action_index thanh
+   DecodedAction, chuyen thanh CoreControl truoc khi goi V0Simulator.step().
 7. RadioModel tinh network KPIs: PRB, CPU, RSRP, SINR, latency, traffic_load,
    drop_call_risk.
 8. EnergyModel tinh power consumption, energy saving, solar/grid/carbon va
@@ -159,7 +160,7 @@ ARCHITECTURE = {
         "Map action_index <-> (power_level 0.0..1.0 step 0.1, operation_mode)."
     ),
     "src/simulation_ai/simulator/control_loop.py": (
-        "V0Simulator reset/step/run_policy; noi traffic, mobility, radio, "
+        "V0Simulator reset/step voi CoreControl; noi traffic, mobility, radio, "
         "energy, reward thanh mot control loop."
     ),
     "src/simulation_ai/envs/v0_env.py": (

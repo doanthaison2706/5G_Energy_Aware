@@ -70,7 +70,7 @@ Viettel Challenge và các abstraction được thêm vào để huấn luyện,
 ### Đầu vào Telecom Core
 
 - Scenario đã được chuẩn hóa.
-- Hành động power-control đã được giải mã.
+- `CoreControl` đã được validate; raw action index không đi vào core.
 - Seed và trạng thái episode cần thiết.
 
 ### Đầu ra Telecom Core
@@ -82,15 +82,20 @@ Viettel Challenge và các abstraction được thêm vào để huấn luyện,
 
 ### Contract hiện tại của V0
 
-V0 nhận một global discrete joint action:
+`V0GymEnv` nhận một global discrete joint action:
 
 ```text
 [PowerLevel, OperationMode]
 ```
 
-Đây là abstraction của Lớp 2. Reference Viettel Challenge sử dụng continuous
-power ratio theo từng cell. Vì vậy V0 chưa có action semantics tương đương hoàn
-toàn với reference.
+Đây là abstraction của Lớp 2. Adapter Gymnasium giải mã index thành
+`DecodedAction`, rồi chuyển thành `CoreControl` trước khi gọi
+`V0Simulator.step()`. Telecom Core không nhận raw `Discrete(33)` index hoặc
+`DecodedAction`; `ActionMapping` chỉ tồn tại ở wrapper/evaluation layer. Core
+trả `requested_control` và `applied_control`; wrapper có thể bổ sung trace
+`requested_action`/`applied_action` cho artifact experiment. Reference Viettel
+Challenge sử dụng continuous power ratio theo từng cell. Vì vậy V0 chưa có
+action semantics tương đương hoàn toàn với reference.
 
 ## 6. Quyền sở hữu reward và scoring
 
@@ -107,16 +112,17 @@ toàn với reference.
 
 - Traffic, mobility, radio/KPI, energy và simulator loop cho Indoor Hotspot.
 - Instantaneous serving-cell selection.
+- `CoreControl` domain boundary và one-step pending-action timing.
 - Gymnasium wrapper và discrete action abstraction.
 - Reward V0, baseline và PPO pipeline.
 
-### Chưa hoàn chỉnh trong Telecom Core
+### Chưa hoàn chỉnh trong Telecom Core (P1, không phải P0 contract)
 
 - Persistent serving-cell state.
 - Association/re-association lifecycle.
 - Disconnect/reconnect transition.
 - Handover trigger, hysteresis, timing và outcome.
-- Action timing và per-cell power-control alignment với reference.
+- Per-cell power-control alignment với reference.
 - Scenario-specific core behavior ngoài Indoor Hotspot.
 
 ## 8. Quy tắc thay đổi

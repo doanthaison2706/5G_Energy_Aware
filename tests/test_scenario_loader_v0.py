@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from math import isclose
 
+from simulation_ai.actions import ActionMapping
+from simulation_ai.config import V0_CONFIG
 from simulation_ai.scenarios import list_scenarios, load_scenario
 from simulation_ai.simulator import V0Simulator
 
@@ -50,6 +52,8 @@ def test_all_scenarios_have_unique_immutable_ids_and_can_step() -> None:
     for scenario_name in scenario_names:
         simulator = V0Simulator(scenario_name, seed=7)
         simulator.reset(seed=7)
-        result = simulator.step(simulator.action_mapping.decode(0))
+        result = simulator.step(
+            ActionMapping.from_config(V0_CONFIG.action).decode(0).as_core_control()
+        )
         assert result.done is False
         assert result.info["step"] == 0

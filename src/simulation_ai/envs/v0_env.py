@@ -9,7 +9,8 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
-from simulation_ai.config import SimulationConfig, V0_CONFIG
+from simulation_ai.actions import ActionMapping, attach_action_trace
+from simulation_ai.config import OperationMode, SimulationConfig, V0_CONFIG
 from simulation_ai.simulator import V0Simulator
 
 
@@ -26,11 +27,20 @@ class V0GymEnv(gym.Env[np.ndarray, int]):
         initial_action_index: int | None = None,
     ) -> None:
         super().__init__()
+        self.action_mapping = ActionMapping.from_config(config.action)
+        self.initial_action = (
+            self.action_mapping.decode(initial_action_index)
+            if initial_action_index is not None
+            else self.action_mapping.decode(
+                self.action_mapping.encode(1.0, OperationMode.PERFORMANCE)
+            )
+        )
+        self._pending_action = self.initial_action
         self.simulator = V0Simulator(
             scenario=scenario,
             config=config,
             seed=seed,
-            initial_action_index=initial_action_index,
+            initial_control=self.initial_action.as_core_control(),
         )
         self.observation_space = self._build_observation_space()
         self.action_space = spaces.Discrete(config.action_space_size)
@@ -51,6 +61,7 @@ class V0GymEnv(gym.Env[np.ndarray, int]):
         if seed is not None:
             self.action_space.seed(seed)
         observation = self.simulator.reset(seed=seed)
+        self._pending_action = self.initial_action
         self._validate_observation(observation)
 
         info: dict[str, Any] = {"episode_steps": self.simulator.episode_steps}
@@ -68,8 +79,14 @@ class V0GymEnv(gym.Env[np.ndarray, int]):
                 f"action must be in Discrete({self.action_space.n}), got {action}"
             )
 
-        decoded_action = self.simulator.action_mapping.decode(int(action))
-        result = self.simulator.step(decoded_action)
+        decoded_action = self.action_mapping.decode(int(action))
+        result = self.simulator.step(decoded_action.as_core_control())
+        attach_action_trace(
+            result.info,
+            requested_action=decoded_action,
+            applied_action=self._pending_action,
+        )
+        self._pending_action = decoded_action
         self._validate_observation(result.observation)
         if not np.isfinite(result.reward):
             raise ValueError(f"reward must be finite, got {result.reward}")
@@ -98,7 +115,7 @@ class V0GymEnv(gym.Env[np.ndarray, int]):
     def _build_observation_space(self) -> spaces.Box:
         max_float = np.finfo(np.float32).max
         solar_max_w = float(self._get_scenario("solar_power_max_w", max_float))
-        mode_max = float(len(self.simulator.action_mapping.operation_modes) - 1)
+        mode_max = float(len(self.action_mapping.operation_modes) - 1)
 
         low = np.array(
             [

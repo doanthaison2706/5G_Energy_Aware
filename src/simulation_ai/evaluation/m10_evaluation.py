@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import csv
 from dataclasses import asdict, dataclass
+import importlib.metadata
 import json
 from pathlib import Path
+import subprocess
 from typing import Callable
 
 import numpy as np
 
+from simulation_ai.actions import ActionMapping, DecodedAction, attach_action_trace
 from simulation_ai.baselines import (
     BalancedModePolicy,
     GreenModePolicy,
@@ -26,7 +29,7 @@ from simulation_ai.scenarios import load_scenario
 from simulation_ai.simulator import V0Simulator, V0SimulatorState
 
 
-Policy = Callable[[np.ndarray, V0SimulatorState], int]
+Policy = Callable[[np.ndarray, V0SimulatorState], DecodedAction]
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,9 @@ class M10EvaluationReport:
     scenario_id: str
     simulation_config_version: str
     telecom_core_version: str
+    dependency_versions: dict[str, str]
+    source_revision: str | None
+    source_dirty: bool
     seeds: tuple[int, ...]
     policies: tuple[M10PolicyMetrics, ...]
     best_fixed_action: int
@@ -77,12 +83,12 @@ def evaluate_m10_readiness(
         raise ValueError("M10 evaluation seeds must be non-empty and unique")
 
     normalized_scenario = load_scenario(scenario)
-    probe = V0Simulator(normalized_scenario, seed=seeds[0])
-    named_factories: tuple[tuple[str, str, Callable[[V0Simulator], Policy]], ...] = (
-        ("performance", "m8_baseline", lambda sim: PerformanceModePolicy(sim.action_mapping)),
-        ("balanced", "m8_baseline", lambda sim: BalancedModePolicy(sim.action_mapping)),
-        ("green", "m8_baseline", lambda sim: GreenModePolicy(sim.action_mapping)),
-        ("rule_based", "m8_baseline", lambda sim: RuleBasedTrafficPolicy(sim.action_mapping)),
+    action_mapping = ActionMapping.from_config(V0_CONFIG.action)
+    named_factories: tuple[tuple[str, str, Callable[[], Policy]], ...] = (
+        ("performance", "m8_baseline", lambda: PerformanceModePolicy(action_mapping)),
+        ("balanced", "m8_baseline", lambda: BalancedModePolicy(action_mapping)),
+        ("green", "m8_baseline", lambda: GreenModePolicy(action_mapping)),
+        ("rule_based", "m8_baseline", lambda: RuleBasedTrafficPolicy(action_mapping)),
     )
 
     results = [
@@ -95,11 +101,11 @@ def evaluate_m10_readiness(
             seeds,
             f"fixed_action_{action_index}",
             "fixed_action_sweep",
-            lambda _sim, action_index=action_index: (
-                lambda _observation, _state: action_index
+            lambda action_index=action_index: (
+                lambda _observation, _state: action_mapping.decode(action_index)
             ),
         )
-        for action_index in range(probe.action_space_size)
+        for action_index in range(action_mapping.size)
     ]
     results.extend(fixed_results)
 
@@ -121,6 +127,9 @@ def evaluate_m10_readiness(
         scenario_id=str(normalized_scenario["scenario_id"]),
         simulation_config_version=V0_CONFIG.version,
         telecom_core_version=V0_CONFIG.telecom_core_version,
+        dependency_versions=_dependency_versions(),
+        source_revision=_git_commit(),
+        source_dirty=_git_dirty(),
         seeds=seeds,
         policies=tuple(results),
         best_fixed_action=int(best_fixed.policy_name.rsplit("_", 1)[1]),
@@ -166,7 +175,7 @@ def _evaluate_policy_factory(
     seeds: tuple[int, ...],
     policy_name: str,
     policy_category: str,
-    factory: Callable[[V0Simulator], Policy],
+    factory: Callable[[], Policy],
 ) -> M10PolicyMetrics:
     episode_rewards: list[float] = []
     energy = saving = drop = 0.0
@@ -177,12 +186,25 @@ def _evaluate_policy_factory(
     for seed in seeds:
         simulator = V0Simulator(scenario, seed=seed)
         observation = simulator.reset(seed=seed)
-        policy = factory(simulator)
+        mapping = ActionMapping.from_config(simulator.config.action)
+        applied_action = mapping.decode(
+            mapping.encode(
+                simulator.initial_control.power_ratio,
+                simulator.initial_control.energy_profile,
+            )
+        )
+        policy = factory()
         episode_reward = 0.0
         while True:
             assert simulator.current_state is not None
-            action_index = int(policy(observation.copy(), simulator.current_state))
-            result = simulator.step(simulator.action_mapping.decode(action_index))
+            action = policy(observation.copy(), simulator.current_state)
+            result = simulator.step(action.as_core_control())
+            attach_action_trace(
+                result.info,
+                requested_action=action,
+                applied_action=applied_action,
+            )
+            applied_action = action
             network = result.info["network_metrics"]
             energy_info = result.info["energy_metrics"]
             reward_info = result.info["reward"]
@@ -193,7 +215,8 @@ def _evaluate_policy_factory(
             max_latency = max(max_latency, float(network["latency_ms"]))
             qos_steps += int(reward_info["qos_violation_penalty"] > 0.0)
             switching_steps += int(reward_info["switching_penalty"] > 0.0)
-            actions[action_index] = actions.get(action_index, 0) + 1
+            assert action.action_index is not None
+            actions[action.action_index] = actions.get(action.action_index, 0) + 1
             total_steps += 1
             observation = result.observation
             if result.done:
@@ -239,3 +262,40 @@ def _detect_operation_mode_dominance(fixed_results: list[M10PolicyMetrics]) -> b
         ):
             return False
     return True
+
+
+def _dependency_versions() -> dict[str, str]:
+    """Pin runtime packages used by the evaluation artifact."""
+
+    packages = ("stable-baselines3", "gymnasium", "numpy", "torch")
+    return {package: importlib.metadata.version(package) for package in packages}
+
+
+def _git_commit() -> str | None:
+    """Return the source revision used to create the report, when available."""
+
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def _git_dirty() -> bool:
+    """Report whether uncommitted source changes are present."""
+
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return bool(result.stdout.strip())

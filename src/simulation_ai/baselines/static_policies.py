@@ -6,16 +6,16 @@ from typing import Protocol
 
 import numpy as np
 
-from simulation_ai.actions import ActionMapping
+from simulation_ai.actions import ActionMapping, DecodedAction
 from simulation_ai.config import OperationMode, V0_CONFIG
 from simulation_ai.simulator import V0SimulatorState
 
 
 class BaselinePolicy(Protocol):
-    """Hợp đồng callable mà V0Simulator.run_policy có thể chạy."""
+    """Hợp đồng callable mà experiment-layer rollout có thể chạy."""
 
-    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> int:
-        """Trả về action index rời rạc cho trạng thái simulator hiện tại."""
+    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> DecodedAction:
+        """Trả về action đã giải mã cho simulator boundary."""
 
 
 class StaticBaselinePolicy:
@@ -26,7 +26,7 @@ class StaticBaselinePolicy:
     def __init__(self, action_mapping: ActionMapping | None = None) -> None:
         self.action_mapping = action_mapping or ActionMapping.from_config(V0_CONFIG.action)
 
-    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> int:
+    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> DecodedAction:
         raise NotImplementedError
 
 
@@ -36,8 +36,10 @@ class FixedActionPolicy(StaticBaselinePolicy):
     power_level: float = 1.0
     operation_mode: OperationMode = OperationMode.PERFORMANCE
 
-    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> int:
-        return self.action_mapping.encode(self.power_level, self.operation_mode)
+    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> DecodedAction:
+        return self.action_mapping.decode(
+            self.action_mapping.encode(self.power_level, self.operation_mode)
+        )
 
 
 class PerformanceModePolicy(FixedActionPolicy):
@@ -84,12 +86,18 @@ class RuleBasedTrafficPolicy(StaticBaselinePolicy):
         self.high_traffic_threshold = high_traffic_threshold
         self.medium_traffic_threshold = medium_traffic_threshold
 
-    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> int:
+    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> DecodedAction:
         traffic_load = state.traffic.traffic_load
         # Power level handles the current V0 QoS trade-off. OperationMode is an
         # energy abstraction, so the reward-aware heuristic keeps GREEN mode.
         if traffic_load >= self.high_traffic_threshold:
-            return self.action_mapping.encode(1.0, OperationMode.GREEN)
+            return self.action_mapping.decode(
+                self.action_mapping.encode(1.0, OperationMode.GREEN)
+            )
         if traffic_load >= self.medium_traffic_threshold:
-            return self.action_mapping.encode(0.7, OperationMode.GREEN)
-        return self.action_mapping.encode(0.5, OperationMode.GREEN)
+            return self.action_mapping.decode(
+                self.action_mapping.encode(0.7, OperationMode.GREEN)
+            )
+        return self.action_mapping.decode(
+            self.action_mapping.encode(0.5, OperationMode.GREEN)
+        )

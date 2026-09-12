@@ -52,13 +52,18 @@ multi-scenario evaluation đã hoàn chỉnh hoặc RAN realism rộng.
 
 ### M9.2 đã hoàn thành
 
-Tuning `tuning_rollout_1024` và năm final seed độc lập đã tạo official
-checkpoint cho M10. Artifact được chấp nhận là
-`artifacts/m9_2/20260806T061326Z_bb83e24c/official_model.zip` cùng
-`official_vec_normalize.pkl`; xem `M9_Completion_Summary.md` để có evidence,
-checksum và giới hạn runtime.
+Tuning `tuning_rollout_1024` và năm final seed độc lập đã tạo checkpoint trên
+core immediate-action cũ. Toàn bộ artifact đã được chuyển vào
+`artifacts/legacy_pre_p0/`; chúng chỉ giữ vai trò historical trace, không phải
+checkpoint chấp nhận cho M10 trên Telecom Core hiện tại. Xem
+`M9_Completion_Summary.md` để có evidence, checksum và giới hạn runtime.
 
 ### Đồng bộ Telecom Core
+
+P0 contract đã hoàn tất: source/assumption registry, unique scenario IDs,
+`CoreControl` boundary, one-step pending-action timing và version/scenario
+metadata cho artifact đã được kiểm tra bằng test. Các mục còn lại dưới đây là
+backlog P1 của domain connection lifecycle, không phải blocker của P0 API.
 
 Serving-cell calculation hiện tại chưa phải connection lifecycle hoàn chỉnh.
 Persistent association, disconnect/reconnect và handover vẫn là target

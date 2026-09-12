@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from gymnasium.utils.env_checker import check_env
 
+from simulation_ai.actions import ActionMapping
 from simulation_ai.config import OperationMode, V0_CONFIG
 from simulation_ai.envs import V0GymEnv, make_v0_env
 from simulation_ai.simulator import V0Simulator
@@ -102,16 +103,22 @@ def test_gym_wrapper_matches_simulator_for_full_green_episode() -> None:
     total_env_reward = 0.0
     total_simulator_reward = 0.0
     steps = 0
+    decoded_action = ActionMapping.from_config(V0_CONFIG.action).decode(action)
 
     while True:
         env_observation, env_reward, terminated, truncated, env_info = env.step(action)
-        simulator_result = simulator.step(action)
+        simulator_result = simulator.step(decoded_action.as_core_control())
 
         np.testing.assert_allclose(env_observation, simulator_result.observation)
         assert env_reward == pytest.approx(simulator_result.reward)
         assert terminated is simulator_result.done
         assert truncated is False
-        assert env_info == simulator_result.info
+        assert env_info["network_metrics"] == simulator_result.info["network_metrics"]
+        assert env_info["energy_metrics"] == simulator_result.info["energy_metrics"]
+        assert env_info["reward"] == simulator_result.info["reward"]
+        assert env_info["traffic"] == simulator_result.info["traffic"]
+        assert env_info["requested_control"] == simulator_result.info["requested_control"]
+        assert env_info["applied_control"] == simulator_result.info["applied_control"]
         assert env_info["action"]["action_index"] == action
         assert env_info["action"]["power_level"] == 0.5
         assert env_info["action"]["operation_mode"] == "GREEN"

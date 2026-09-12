@@ -7,6 +7,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from simulation_ai.actions import ActionMapping, DecodedAction
 from simulation_ai.baselines import BaselinePolicy, StaticBaselinePolicy
 from simulation_ai.baselines import (
     BalancedModePolicy,
@@ -14,7 +15,8 @@ from simulation_ai.baselines import (
     PerformanceModePolicy,
     RuleBasedTrafficPolicy,
 )
-from simulation_ai.config import OperationMode
+from simulation_ai.config import OperationMode, V0_CONFIG
+from simulation_ai.evaluation import run_policy
 from simulation_ai.simulator import V0Simulator, V0SimulatorState
 from scripts.run_static_baselines import run_baselines
 
@@ -22,8 +24,12 @@ from scripts.run_static_baselines import run_baselines
 class DummyPolicy(StaticBaselinePolicy):
     name = "dummy"
 
-    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> int:
-        return 0
+    def __call__(self, observation: np.ndarray, state: V0SimulatorState) -> DecodedAction:
+        return self.action_mapping.decode(0)
+
+
+def make_action_mapping() -> ActionMapping:
+    return ActionMapping.from_config(V0_CONFIG.action)
 
 
 def test_m8_baseline_policy_interface_is_callable() -> None:
@@ -33,9 +39,9 @@ def test_m8_baseline_policy_interface_is_callable() -> None:
     observation = simulator.reset(seed=42)
     assert simulator.current_state is not None
 
-    policy: BaselinePolicy = DummyPolicy(simulator.action_mapping)
+    policy: BaselinePolicy = DummyPolicy(make_action_mapping())
 
-    assert policy(observation, simulator.current_state) == 0
+    assert policy(observation, simulator.current_state).action_index == 0
 
 
 def test_m8_static_baseline_base_requires_implementation() -> None:
@@ -45,7 +51,7 @@ def test_m8_static_baseline_base_requires_implementation() -> None:
     observation = simulator.reset(seed=42)
     assert simulator.current_state is not None
 
-    policy = StaticBaselinePolicy(simulator.action_mapping)
+    policy = StaticBaselinePolicy(make_action_mapping())
 
     with pytest.raises(NotImplementedError):
         policy(observation, simulator.current_state)
@@ -70,9 +76,8 @@ def test_m8_fixed_policies_select_expected_actions(
     observation = simulator.reset(seed=42)
     assert simulator.current_state is not None
 
-    policy = policy_cls(simulator.action_mapping)
-    action_index = policy(observation, simulator.current_state)
-    action = simulator.action_mapping.decode(action_index)
+    policy = policy_cls(make_action_mapping())
+    action = policy(observation, simulator.current_state)
 
     assert action.power_level == expected_power
     assert action.operation_mode == expected_mode
@@ -88,7 +93,7 @@ def test_m8_fixed_policies_run_full_episode(
     """M8.2: fixed static baseline chạy được hết episode simulator."""
 
     simulator = V0Simulator("indoor_hotspot", seed=42)
-    summary = simulator.run_policy(policy_cls(simulator.action_mapping), seed=42)
+    summary = run_policy(simulator, policy_cls(make_action_mapping()), seed=42)
 
     assert summary.steps == simulator.episode_steps
     assert np.isfinite(summary.total_reward)
@@ -125,8 +130,8 @@ def test_m8_rule_based_policy_selects_expected_actions(
     patched_traffic = replace(state.traffic, traffic_load=traffic_load)
     patched_state = replace(state, traffic=patched_traffic)
 
-    policy = RuleBasedTrafficPolicy(simulator.action_mapping)
-    action = simulator.action_mapping.decode(policy(observation, patched_state))
+    policy = RuleBasedTrafficPolicy(make_action_mapping())
+    action = policy(observation, patched_state)
 
     assert action.power_level == expected_power
     assert action.operation_mode == expected_mode
@@ -143,7 +148,11 @@ def test_m8_rule_based_policy_runs_full_episode() -> None:
     """M8.3: baseline rule-based chạy được hết episode simulator."""
 
     simulator = V0Simulator("indoor_hotspot", seed=42)
-    summary = simulator.run_policy(RuleBasedTrafficPolicy(simulator.action_mapping), seed=42)
+    summary = run_policy(
+        simulator,
+        RuleBasedTrafficPolicy(make_action_mapping()),
+        seed=42,
+    )
 
     assert summary.steps == simulator.episode_steps
     assert np.isfinite(summary.total_reward)

@@ -73,15 +73,19 @@ vendor operation-mode model.
 
 ### Semantics transition
 
-Mỗi bước tuân theo:
+Tại boundary Gymnasium, action index được giải mã thành `DecodedAction` và
+chuyển thành `CoreControl` trước khi gọi simulator. Mỗi transition sau đó
+tuân theo:
 
 ```text
-s_t -> áp dụng a_t -> tính KPI, energy và r_t -> chuyển sang s_(t+1)
+s_t -> áp dụng pending a_(t-1) -> tính KPI, energy và r_t
+    -> queue CoreControl a_t -> chuyển sang s_(t+1)
 ```
 
 Observation trả về sau `step()` là decision state tiếp theo. Reward và `info`
-thuộc state/action vừa được đánh giá. Semantics này tránh để agent ra quyết định
-tiếp theo trên traffic state cũ.
+thuộc state/action vừa được đánh giá. Request đầu episode cũng chỉ có hiệu lực
+ở transition thứ hai. Semantics này tránh để agent ra quyết định tiếp theo trên
+traffic state cũ.
 
 ## Backlog đồng bộ Telecom Core
 
@@ -102,7 +106,7 @@ sau khi V2/V3 ổn định, trừ khi cần để sửa một mismatch Viettel-l
 | Hành vi tham chiếu của Viettel Challenge | Python V0 hiện tại |
 |---|---|
 | Continuous power ratio theo từng cell | Một global discrete power/mode action |
-| Action ảnh hưởng behavior về sau theo timing reference | Transition hiện áp dụng decoded action trong cùng step |
+| Action ảnh hưởng behavior về sau theo timing reference | One-step pending-action delay: `CoreControl` request tại \(t\) có hiệu lực tại \(t+1\) |
 | Persistent serving cell cùng reconnect/disconnect/handover | Chọn strongest-power tức thời |
 | Challenge behavior riêng theo scenario | Indoor Hotspot path riêng và generic fallback |
 

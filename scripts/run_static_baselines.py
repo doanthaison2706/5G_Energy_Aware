@@ -24,7 +24,9 @@ from simulation_ai.baselines import (  # noqa: E402
     RuleBasedTrafficPolicy,
     StaticBaselinePolicy,
 )
+from simulation_ai.actions import ActionMapping  # noqa: E402
 from simulation_ai.config import V0_CONFIG  # noqa: E402
+from simulation_ai.evaluation import run_policy  # noqa: E402
 from simulation_ai.simulator import V0EpisodeSummary, V0Simulator  # noqa: E402
 
 
@@ -46,8 +48,8 @@ def run_baselines(
     for policy_cls in BASELINE_POLICIES:
         # Mỗi policy dùng simulator mới để metrics không bị ảnh hưởng bởi state cũ.
         simulator = V0Simulator(scenario, config=V0_CONFIG, seed=seed)
-        policy = policy_cls(simulator.action_mapping)
-        results[policy.name] = simulator.run_policy(policy, seed=seed)
+        policy = policy_cls(ActionMapping.from_config(V0_CONFIG.action))
+        results[policy.name] = run_policy(simulator, policy, seed=seed)
     return results
 
 

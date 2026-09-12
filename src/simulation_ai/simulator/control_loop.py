@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 
-from simulation_ai.actions import ActionMapping, CoreControl, DecodedAction
+from simulation_ai.actions import CoreControl
 from simulation_ai.config import OperationMode, SimulationConfig, V0_CONFIG
 from simulation_ai.energy import EnergyMetrics, EnergyModel
 from simulation_ai.mobility import MobilityModel, UserState
@@ -25,7 +25,7 @@ class V0SimulatorState:
     step: int
     observation: np.ndarray
     traffic: TrafficSnapshot
-    action: DecodedAction
+    control: CoreControl
     network_metrics: NetworkMetrics
     energy_metrics: EnergyMetrics
     reward_breakdown: RewardBreakdown | None
@@ -62,19 +62,20 @@ class V0Simulator:
         scenario: str | Path | dict[str, Any] = "indoor_hotspot",
         config: SimulationConfig = V0_CONFIG,
         seed: int = 42,
-        initial_action_index: int | None = None,
+        initial_control: CoreControl | None = None,
     ) -> None:
         self.config = config
         self.seed = seed
         self.scenario = load_scenario(scenario) if not isinstance(scenario, dict) else scenario
 
-        self.action_mapping = ActionMapping.from_config(config.action)
-        if initial_action_index is None:
-            initial_action_index = self.action_mapping.encode(
-                1.0,
-                OperationMode.PERFORMANCE,
+        if initial_control is None:
+            initial_control = CoreControl(
+                power_ratio=1.0,
+                energy_profile=OperationMode.PERFORMANCE,
             )
-        self.initial_action = self.action_mapping.decode(initial_action_index)
+        if not isinstance(initial_control, CoreControl):
+            raise TypeError("initial_control must be a CoreControl")
+        self.initial_control = initial_control
 
         self.traffic_series: TrafficSeries | None = None
         self.mobility: MobilityModel | None = None
@@ -83,9 +84,8 @@ class V0Simulator:
         self.reward_fn: V0RewardFunction | None = None
         self.current_state: V0SimulatorState | None = None
         self.current_user_state: UserState | None = None
-        self.previous_action: DecodedAction | None = None
         self.previous_control: CoreControl | None = None
-        self.pending_action: DecodedAction | None = None
+        self.pending_control: CoreControl | None = None
         self.current_step = 0
 
     @property
@@ -97,10 +97,6 @@ class V0Simulator:
     @property
     def observation_dim(self) -> int:
         return self.config.observation_dim
-
-    @property
-    def action_space_size(self) -> int:
-        return self.action_mapping.size
 
     def reset(self, seed: int | None = None) -> np.ndarray:
         """Reset all simulator components and return the initial observation."""
@@ -121,9 +117,8 @@ class V0Simulator:
         )
         self.reward_fn = V0RewardFunction(self.config.reward, self.scenario)
         self.current_step = 0
-        self.previous_action = self.initial_action
-        self.previous_control = self.initial_action.as_core_control()
-        self.pending_action = self.initial_action
+        self.previous_control = self.initial_control
+        self.pending_control = self.initial_control
 
         first_traffic = self.traffic_series.get_step(0)
         user_state = self.mobility.reset(active_count=first_traffic.ue_count, seed=self.seed)
@@ -132,13 +127,13 @@ class V0Simulator:
             step=0,
             traffic=first_traffic,
             user_state=user_state,
-            action=self.initial_action,
+            control=self.initial_control,
             reward_breakdown=None,
         )
         return self.current_state.observation.copy()
 
-    def step(self, requested_action: int | np.integer | DecodedAction) -> V0StepResult:
-        """Execute one simulation timestep from a Discrete(33) action index."""
+    def step(self, requested_control: CoreControl) -> V0StepResult:
+        """Execute one transition from a domain-level control command."""
 
         self._require_reset()
         assert self.traffic_series is not None
@@ -149,19 +144,19 @@ class V0Simulator:
         assert self.current_state is not None
         assert self.current_user_state is not None
 
-        # The public simulator API receives the same discrete action index as
-        # Gymnasium. Decode it once at the boundary before using control fields.
-        if isinstance(requested_action, (int, np.integer)):
-            requested_action = self.action_mapping.decode(int(requested_action))
+        if not isinstance(requested_control, CoreControl):
+            raise TypeError(
+                "V0Simulator.step() requires CoreControl; decode discrete actions "
+                "in the Gymnasium adapter or experiment layer before calling it."
+            )
 
         if self.current_step >= self.traffic_series.episode_steps:
             raise RuntimeError("Episode is done. Call reset() before stepping again.")
 
-        assert self.pending_action is not None
+        assert self.pending_control is not None
         # Reference timing: the request at t is queued; the action already
         # pending from t-1 governs KPI, energy and reward at t.
-        applied_action = self.pending_action
-        applied_control = applied_action.as_core_control()
+        applied_control = self.pending_control
         traffic = self.current_state.traffic
         radio_result = self.radio.evaluate(
             layout=self.mobility.layout,
@@ -183,13 +178,12 @@ class V0Simulator:
         transition_observation = self._build_observation(
             radio_result.metrics,
             energy_metrics,
-            applied_action,
+            applied_control,
         )
 
         transition_step = self.current_step
-        self.previous_action = applied_action
         self.previous_control = applied_control
-        self.pending_action = requested_action
+        self.pending_control = requested_control
         self.current_step += 1
         done = self.current_step >= self.traffic_series.episode_steps
 
@@ -199,7 +193,7 @@ class V0Simulator:
                 step=transition_step,
                 observation=observation,
                 traffic=traffic,
-                action=applied_action,
+                control=applied_control,
                 network_metrics=radio_result.metrics,
                 energy_metrics=energy_metrics,
                 reward_breakdown=reward_breakdown,
@@ -214,7 +208,7 @@ class V0Simulator:
                 step=self.current_step,
                 traffic=next_traffic,
                 user_state=self.current_user_state,
-                action=requested_action,
+                control=requested_control,
                 reward_breakdown=reward_breakdown,
             )
             observation = self.current_state.observation
@@ -225,56 +219,12 @@ class V0Simulator:
             done=done,
             info=self._build_info(
                 traffic=traffic,
-                requested_action=requested_action,
-                applied_action=applied_action,
+                requested_control=requested_control,
+                applied_control=applied_control,
                 radio_result=radio_result,
                 energy_metrics=energy_metrics,
                 reward_breakdown=reward_breakdown,
             ),
-        )
-
-    def run_policy(
-        self,
-        policy: Callable[[np.ndarray, V0SimulatorState], int],
-        max_steps: int | None = None,
-        seed: int | None = None,
-    ) -> V0EpisodeSummary:
-        """Run a policy until episode end or max_steps and return aggregates."""
-
-        observation = self.reset(seed=seed)
-        total_reward = 0.0
-        total_energy_w = 0.0
-        total_energy_saving_w = 0.0
-        total_drop_rate = 0.0
-        max_latency_ms = 0.0
-        steps = 0
-
-        while True:
-            assert self.current_state is not None
-            requested_action = policy(observation.copy(), self.current_state)
-            result = self.step(self.action_mapping.decode(requested_action))
-            metrics = result.info["network_metrics"]
-            energy = result.info["energy_metrics"]
-
-            total_reward += result.reward
-            total_energy_w += energy["consumption_power_w"]
-            total_energy_saving_w += energy["energy_saving_w"]
-            total_drop_rate += metrics["drop_call_risk"]
-            max_latency_ms = max(max_latency_ms, metrics["latency_ms"])
-            steps += 1
-            observation = result.observation
-
-            if result.done or (max_steps is not None and steps >= max_steps):
-                break
-
-        return V0EpisodeSummary(
-            steps=steps,
-            total_reward=total_reward,
-            avg_reward=total_reward / max(steps, 1),
-            avg_energy_w=total_energy_w / max(steps, 1),
-            avg_energy_saving_w=total_energy_saving_w / max(steps, 1),
-            avg_drop_rate=total_drop_rate / max(steps, 1),
-            max_latency_ms=max_latency_ms,
         )
 
     def _evaluate_current_state(
@@ -283,7 +233,7 @@ class V0Simulator:
         step: int,
         traffic: TrafficSnapshot,
         user_state: UserState,
-        action: DecodedAction,
+        control: CoreControl,
         reward_breakdown: RewardBreakdown | None,
     ) -> V0SimulatorState:
         assert self.mobility is not None
@@ -293,12 +243,12 @@ class V0Simulator:
         radio_result = self.radio.evaluate(
             layout=self.mobility.layout,
             user_state=user_state,
-            power_level=action.power_level,
+            power_level=control.power_ratio,
             traffic_load=traffic.traffic_load,
             traffic_demand_bps=traffic.traffic_demand_bps,
         )
         energy_metrics = self.energy.evaluate(
-            control=action.as_core_control(),
+            control=control,
             traffic_load=traffic.traffic_load,
             step=step,
             previous_control=None,
@@ -306,13 +256,13 @@ class V0Simulator:
         observation = self._build_observation(
             radio_result.metrics,
             energy_metrics,
-            action,
+            control,
         )
         return V0SimulatorState(
             step=step,
             observation=observation,
             traffic=traffic,
-            action=action,
+            control=control,
             network_metrics=radio_result.metrics,
             energy_metrics=energy_metrics,
             reward_breakdown=reward_breakdown,
@@ -322,12 +272,12 @@ class V0Simulator:
         self,
         network_metrics: NetworkMetrics,
         energy_metrics: EnergyMetrics,
-        previous_action: DecodedAction,
+        previous_control: CoreControl,
     ) -> np.ndarray:
         network_state = network_metrics.as_state_vector()
         energy_state = energy_metrics.as_energy_state()
         previous_action_state = np.array(
-            previous_action.as_previous_action_state(),
+            previous_control.as_previous_action_state(),
             dtype=np.float32,
         )
         observation = np.concatenate(
@@ -345,8 +295,8 @@ class V0Simulator:
     def _build_info(
         *,
         traffic: TrafficSnapshot,
-        requested_action: DecodedAction,
-        applied_action: DecodedAction,
+        requested_control: CoreControl,
+        applied_control: CoreControl,
         radio_result: RadioResult,
         energy_metrics: EnergyMetrics,
         reward_breakdown: RewardBreakdown,
@@ -359,11 +309,8 @@ class V0Simulator:
                 "traffic_demand_bps": traffic.traffic_demand_bps,
                 "mobility_event": traffic.mobility_event,
             },
-            # Retain ``action`` as the Gymnasium request for compatibility.
-            # All metrics in this record were generated by ``applied_action``.
-            "action": V0Simulator._action_info(requested_action),
-            "requested_action": V0Simulator._action_info(requested_action),
-            "applied_action": V0Simulator._action_info(applied_action),
+            "requested_control": V0Simulator._control_info(requested_control),
+            "applied_control": V0Simulator._control_info(applied_control),
             "network_metrics": {
                 "prb_usage": radio_result.metrics.prb_usage,
                 "cpu_usage": radio_result.metrics.cpu_usage,
@@ -395,12 +342,11 @@ class V0Simulator:
         }
 
     @staticmethod
-    def _action_info(action: DecodedAction) -> dict[str, Any]:
+    def _control_info(control: CoreControl) -> dict[str, Any]:
         return {
-            "action_index": action.action_index,
-            "power_level": action.power_level,
-            "operation_mode": action.operation_mode.name,
-            "operation_mode_index": action.operation_mode_index,
+            "power_ratio": control.power_ratio,
+            "energy_profile": control.energy_profile.name,
+            "energy_profile_index": int(control.energy_profile),
         }
 
     def _require_reset(self) -> None:

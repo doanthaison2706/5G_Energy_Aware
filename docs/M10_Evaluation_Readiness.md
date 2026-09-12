@@ -21,6 +21,11 @@ Runner xuất:
 - `m10_readiness.json`: kết luận readiness và metric tổng hợp.
 - `m10_policy_metrics.csv`: metric theo policy/action.
 
+JSON report cũng pin `scenario_id`, `simulation_config_version`,
+`telecom_core_version`, dependency versions và source revision để không trộn
+artifact giữa các core release. `source_dirty` phải là `false` khi dùng report
+làm evidence chính thức.
+
 ## Các cổng readiness
 
 ### Giá trị của policy phản ứng theo trạng thái

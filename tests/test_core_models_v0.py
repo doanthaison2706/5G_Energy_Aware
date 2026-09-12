@@ -7,7 +7,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from simulation_ai.actions import ActionMapping
+from simulation_ai.actions import ActionMapping, CoreControl
 from simulation_ai.config import OperationMode, V0_CONFIG
 from simulation_ai.energy import EnergyModel
 from simulation_ai.mobility import MobilityModel
@@ -22,6 +22,18 @@ def test_action_mapping_round_trips_entire_v0_space() -> None:
     for action_index in range(mapping.size):
         decoded = mapping.decode(action_index)
         assert mapping.encode(decoded.power_level, decoded.operation_mode) == action_index
+
+
+def test_core_control_validates_domain_fields() -> None:
+    with pytest.raises(ValueError, match="power_ratio"):
+        CoreControl(power_ratio=1.1, energy_profile=OperationMode.GREEN)
+
+    with pytest.raises(ValueError, match="power_ratio"):
+        CoreControl(power_ratio=float("nan"), energy_profile=OperationMode.GREEN)
+
+    control = CoreControl(power_ratio=0.4, energy_profile=OperationMode.BALANCED)
+    assert control.power_ratio == pytest.approx(0.4)
+    assert control.energy_profile == OperationMode.BALANCED
 
 
 def test_traffic_episode_is_reproducible_and_exposes_future_window() -> None:

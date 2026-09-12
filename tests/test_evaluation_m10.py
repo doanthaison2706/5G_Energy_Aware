@@ -25,6 +25,11 @@ def test_m10_report_writes_json_and_csv(tmp_path) -> None:
 
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert payload["scenario"] == "indoor_hotspot"
+    assert payload["scenario_id"] == "indoor_hotspot"
+    assert payload["telecom_core_version"] == "p0-delay-v1"
+    assert payload["dependency_versions"]
+    assert "source_revision" in payload
+    assert isinstance(payload["source_dirty"], bool)
     assert payload["official_ppo_evaluation_complete"] is False
 
     with csv_path.open(newline="", encoding="utf-8") as report_file:

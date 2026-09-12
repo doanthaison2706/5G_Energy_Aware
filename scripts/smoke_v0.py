@@ -15,8 +15,8 @@ for path in (PROJECT_ROOT, SRC_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from simulation_ai.actions import ActionMapping
 from simulation_ai.config import OperationMode, V0_CONFIG
+from simulation_ai.actions import ActionMapping, attach_action_trace
 from simulation_ai.simulator import V0Simulator, V0SimulatorState
 
 
@@ -36,7 +36,10 @@ def main() -> None:
 
     simulator = V0Simulator("indoor_hotspot", config=V0_CONFIG, seed=seed)
     observation = simulator.reset(seed=seed)
-    action_mapping = simulator.action_mapping
+    action_mapping = ActionMapping.from_config(V0_CONFIG.action)
+    pending_action = action_mapping.decode(
+        action_mapping.encode(1.0, OperationMode.PERFORMANCE)
+    )
 
     total_energy_w = 0.0
     total_energy_saving_w = 0.0
@@ -60,7 +63,14 @@ def main() -> None:
         assert isinstance(simulator.current_state, V0SimulatorState)
         traffic_load = simulator.current_state.traffic.traffic_load
         action_index = static_v0_policy(action_mapping, traffic_load)
-        result = simulator.step(action_mapping.decode(action_index))
+        requested_action = action_mapping.decode(action_index)
+        result = simulator.step(requested_action.as_core_control())
+        attach_action_trace(
+            result.info,
+            requested_action=requested_action,
+            applied_action=pending_action,
+        )
+        pending_action = requested_action
         traffic = result.info["traffic"]
         action = result.info["action"]
         network = result.info["network_metrics"]

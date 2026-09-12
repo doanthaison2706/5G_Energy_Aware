@@ -22,6 +22,7 @@ for path in (PROJECT_ROOT, SRC_ROOT):
         sys.path.insert(0, str(path))
 
 from simulation_ai.config import OperationMode, V0_CONFIG
+from simulation_ai.actions import ActionMapping, attach_action_trace
 from simulation_ai.envs import V0GymEnv
 from simulation_ai.reward import V0RewardFunction
 from simulation_ai.scenarios import load_scenario
@@ -64,12 +65,16 @@ def debug_control_loop() -> None:
     print_kv("observation_shape", observation.shape)
     print_kv("observation_dtype", observation.dtype)
     print_kv("observation_finite", bool(np.all(np.isfinite(observation))))
-    print_kv("action_space_size", simulator.action_space_size)
+    action_mapping = ActionMapping.from_config(V0_CONFIG.action)
+    pending_action = action_mapping.decode(
+        action_mapping.encode(1.0, OperationMode.PERFORMANCE)
+    )
+    print_kv("action_space_size", action_mapping.size)
 
     action_indices = [
-        simulator.action_mapping.encode(0.5, OperationMode.GREEN),
-        simulator.action_mapping.encode(0.8, OperationMode.BALANCED),
-        simulator.action_mapping.encode(1.0, OperationMode.PERFORMANCE),
+        action_mapping.encode(0.5, OperationMode.GREEN),
+        action_mapping.encode(0.8, OperationMode.BALANCED),
+        action_mapping.encode(1.0, OperationMode.PERFORMANCE),
     ]
 
     print()
@@ -79,10 +84,17 @@ def debug_control_loop() -> None:
         f"{'energy_w':>9} {'reward':>8}"
     )
     for action_index in action_indices:
-        result = simulator.step(simulator.action_mapping.decode(action_index))
+        requested_action = action_mapping.decode(action_index)
+        result = simulator.step(requested_action.as_core_control())
+        attach_action_trace(
+            result.info,
+            requested_action=requested_action,
+            applied_action=pending_action,
+        )
+        pending_action = requested_action
         info = result.info
         print(
-            f"{info['step']:>4} {action_index:>7} {info['applied_action']['action_index']:>7} "
+            f"{info['step']:>4} {action_index:>7} {str(info['applied_action']['action_index']):>7} "
             f"{info['applied_action']['operation_mode']:<12} "
             f"{info['applied_action']['power_level']:>5.1f} "
             f"{info['traffic']['traffic_load']:>6.2f} "
@@ -98,8 +110,18 @@ def debug_reward() -> None:
     print_section("Reward Components")
     simulator = V0Simulator("indoor_hotspot", config=V0_CONFIG, seed=42)
     simulator.reset(seed=42)
-    action_index = simulator.action_mapping.encode(0.5, OperationMode.GREEN)
-    result = simulator.step(simulator.action_mapping.decode(action_index))
+    action_mapping = ActionMapping.from_config(V0_CONFIG.action)
+    action_index = action_mapping.encode(0.5, OperationMode.GREEN)
+    requested_action = action_mapping.decode(action_index)
+    pending_action = action_mapping.decode(
+        action_mapping.encode(1.0, OperationMode.PERFORMANCE)
+    )
+    result = simulator.step(requested_action.as_core_control())
+    attach_action_trace(
+        result.info,
+        requested_action=requested_action,
+        applied_action=pending_action,
+    )
     reward = result.info["reward"]
     for key in (
         "energy_saving_term",

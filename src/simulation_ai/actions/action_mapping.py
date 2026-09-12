@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -21,6 +22,20 @@ class CoreControl:
     power_ratio: float
     energy_profile: OperationMode
 
+    def __post_init__(self) -> None:
+        """Validate the domain command before it crosses into the core."""
+
+        power_ratio = float(self.power_ratio)
+        if not math.isfinite(power_ratio) or not 0.0 <= power_ratio <= 1.0:
+            raise ValueError("power_ratio must be finite and in [0, 1]")
+        object.__setattr__(self, "power_ratio", power_ratio)
+        object.__setattr__(self, "energy_profile", OperationMode(self.energy_profile))
+
+    def as_previous_action_state(self) -> tuple[float, float]:
+        """Return the V0 control fields exposed in ``PreviousAction_t``."""
+
+        return self.power_ratio, float(self.energy_profile)
+
 
 @dataclass(frozen=True)
 class DecodedAction:
@@ -35,7 +50,7 @@ class DecodedAction:
     def as_previous_action_state(self) -> tuple[float, float]:
         """Return [PowerLevel, OperationModeIndex] for PreviousAction_t."""
 
-        return self.power_level, float(self.operation_mode_index)
+        return self.as_core_control().as_previous_action_state()
 
     def as_core_control(self) -> CoreControl:
         """Translate the V0 discrete-wrapper action into a core command."""
@@ -44,6 +59,38 @@ class DecodedAction:
             power_ratio=self.power_level,
             energy_profile=self.operation_mode,
         )
+
+
+def action_info(action: DecodedAction) -> dict[str, Any]:
+    """Serialize wrapper metadata for reproducible experiment traces."""
+
+    return {
+        "action_index": action.action_index,
+        "power_level": action.power_level,
+        "operation_mode": action.operation_mode.name,
+        "operation_mode_index": action.operation_mode_index,
+    }
+
+
+def attach_action_trace(
+    info: dict[str, Any],
+    *,
+    requested_action: DecodedAction,
+    applied_action: DecodedAction,
+) -> dict[str, Any]:
+    """Add discrete request/applied metadata outside the Telecom Core.
+
+    The simulator returns domain-control metadata.  This helper is used by
+    Gymnasium and experiment runners to add the discrete action trace without
+    making the core depend on ``ActionMapping`` or an action index.
+    """
+
+    requested = action_info(requested_action)
+    applied = action_info(applied_action)
+    info["action"] = requested
+    info["requested_action"] = requested
+    info["applied_action"] = applied
+    return info
 
 
 class ActionMapping:
