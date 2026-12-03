@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Indoor viewer frame",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["t_s", "energy_wh", "power_w", "ho", "drops", "cells", "ues"],
+  "properties": {
+    "t_s": { "type": "number", "minimum": 0 },
+    "energy_wh": { "type": "number", "minimum": 0 },
+    "power_w": { "type": "number", "minimum": 0 },
+    "ho": { "$ref": "#/definitions/count" },
+    "drops": { "$ref": "#/definitions/count" },
+    "cells": { "type": "array", "items": { "$ref": "#/definitions/cell" } },
+    "ues": { "type": "array", "items": { "$ref": "#/definitions/ue" } }
+  },
+  "definitions": {
+    "count": { "type": "integer", "minimum": 0 },
+    "position": {
+      "description": "Simulator XYZ in metres. Z points up.",
+      "type": "array",
+      "items": { "type": "number", "minimum": 0 },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pos", "mode", "tx_dbm", "u_ratio", "n_ue"],
+      "properties": {
+        "id": { "$ref": "#/definitions/count" },
+        "pos": { "$ref": "#/definitions/position" },
+        "mode": { "enum": ["on", "waking", "sleep"] },
+        "tx_dbm": { "type": "number" },
+        "u_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "n_ue": { "$ref": "#/definitions/count" }
+      }
+    },
+    "ue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pos", "serving", "rlf", "dropped", "ho_flash"],
+      "properties": {
+        "id": { "$ref": "#/definitions/count" },
+        "pos": { "$ref": "#/definitions/position" },
+        "serving": { "type": "integer", "minimum": -1 },
+        "rlf": { "type": "boolean" },
+        "dropped": { "type": "boolean" },
+        "ho_flash": { "type": "boolean" }
+      }
+    }
+  }
+}

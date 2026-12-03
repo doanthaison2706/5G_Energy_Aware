@@ -1,0 +1,153 @@
+{
+  "name": "Indoor Hotspot - test 1",
+  "description": "Kịch bản 1 (Indoor hotspot), file test 1: đông hơn và nặng tải hơn train.",
+  "scenario": "indoor_hotspot",
+  "role": "test1",
+  "schema_version": "0.4.0",
+  "base_ref": "indoor_train.json",
+  "shifted_params": [
+    "n_ue_per_trxp",
+    "ue_group_speed_kmh",
+    "traffic_scale"
+  ],
+  "declared_on": "2026-10-18",
+  "bandwidth_mhz": 100,
+  "scs_khz": 30,
+  "n_rb": 273,
+  "o2i_enabled": false,
+  "o2i_model": null,
+  "layer_name": [
+    "indoor_trxp"
+  ],
+  "layer_layout": [
+    "grid_rows"
+  ],
+  "layer_carrier_ghz": [
+    4.0
+  ],
+  "layer_channel_pathloss": [
+    "InH-Office"
+  ],
+  "layer_channel_los_probability": [
+    "InH-Office-open"
+  ],
+  "layer_sf_corr_dist_m": [
+    [
+      10,
+      6,
+      null
+    ]
+  ],
+  "layer_h_bs_m": [
+    3
+  ],
+  "layer_min_bs_ut_distance_2d_m": [
+    0
+  ],
+  "layer_cell_selection_bias_db": [
+    0
+  ],
+  "room_size_m": [
+    120,
+    50,
+    3
+  ],
+  "layout_rows": 2,
+  "layout_sites_per_row": 6,
+  "layout_x0_m": 10,
+  "layout_x_step_m": 20,
+  "layout_row_y_m": [
+    15,
+    35
+  ],
+  "n_sites": null,
+  "isd_m": 20,
+  "cells_per_site": 1,
+  "micro_per_macro_trxp": null,
+  "cluster_radius_m": null,
+  "micro_micro_min_m": null,
+  "macro_micro_min_m": null,
+  "cell_radius_m": null,
+  "n_ue_per_trxp": 11,
+  "ue_distribution": "uniform",
+  "ue_cluster_share_ratio": null,
+  "ue_group_share_ratio": [
+    1.0
+  ],
+  "ue_group_env": [
+    "indoor"
+  ],
+  "ue_group_speed_kmh": [
+    5
+  ],
+  "ue_group_h_ut_m": [
+    1
+  ],
+  "ue_group_floor_height_m": [
+    null
+  ],
+  "ue_group_n_floors_max_range": [
+    null
+  ],
+  "ue_mobility_model": "straight_random_heading_reflect",
+  "design_peak_prb_ratio": 0.75,
+  "design_ue_per_trxp": 10,
+  "traffic_scale": 1.1,
+  "load_profile_ratios": [
+    0.2,
+    0.5,
+    1.0
+  ],
+  "load_profile_selection": "by_seed_per_episode",
+  "scheduler_policy": "max_min_fair",
+  "se_model": "truncated_shannon",
+  "se_alpha": 0.6,
+  "se_snr_min_db": -10,
+  "se_max_bps_hz": 4.4,
+  "layer_tx_max_dbm": [
+    23
+  ],
+  "layer_tx_dynamic_range_db": [
+    20
+  ],
+  "layer_power_model_class": [
+    "pico"
+  ],
+  "layer_n_trx": [
+    2
+  ],
+  "layer_p0_w_per_trx": [
+    6.8
+  ],
+  "layer_p_sleep_w_per_trx": [
+    4.3
+  ],
+  "layer_power_slope": [
+    4.0
+  ],
+  "t_wake_s": 1,
+  "nf_db": 9,
+  "sinr_min_db": -8,
+  "rlf_timer_s": 1.0,
+  "rlf_n310": 1,
+  "rlf_n311": 1,
+  "rlf_in_sync_offset_db": 2,
+  "drop_threshold_pct": 1,
+  "latency_threshold_ms": 50,
+  "latency_base_ms": 4,
+  "latency_cap_ms": 500,
+  "cpu_threshold_pct": 85,
+  "cpu_idle_pct": 10,
+  "cpu_design_pct": 60,
+  "cpu_prb_weight": 0.5,
+  "prb_threshold_pct": 95,
+  "ho_a3_offset_db": 3,
+  "ho_hysteresis_db": 1,
+  "ho_ttt_ms": 320,
+  "control_step_s": 1,
+  "physics_step_s": 0.04,
+  "episode_length_s": 600,
+  "init_connection": "best_rsrp_at_t0",
+  "init_cell_state": "on",
+  "warmup_s": 0
+}

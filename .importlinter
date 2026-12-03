@@ -1,0 +1,27 @@
+[importlinter]
+root_packages =
+    energy5g_sim
+include_external_packages = True
+
+[importlinter:contract:simulator-imports]
+name = Simulator dependency boundaries
+type = forbidden
+source_modules =
+    energy5g_sim
+forbidden_modules =
+    torch
+    gymnasium
+    gym
+    scipy
+    pyarrow
+    duckdb
+    energy5g_ai
+    energy5g_exp
+    energy5g_web
+
+[importlinter:contract:simulator-layers]
+name = Scenario depends on kernel
+type = layers
+layers =
+    energy5g_sim.scenario
+    energy5g_sim.kernel

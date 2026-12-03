@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "energy5g-exp"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["energy5g-sim", "numpy", "pyarrow", "duckdb"]
+
+[project.scripts]
+energy5g-exp = "energy5g_exp.run:main"
+
+[tool.uv.sources]
+energy5g-sim = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]

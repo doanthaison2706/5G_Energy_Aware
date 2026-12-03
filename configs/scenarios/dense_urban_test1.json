@@ -1,0 +1,175 @@
+{
+  "name": "Dense Urban - test 1",
+  "description": "Kịch bản 2 (Dense urban), file test 1: đông hơn và nặng tải hơn train.",
+  "scenario": "dense_urban",
+  "role": "test1",
+  "schema_version": "0.4.0",
+  "base_ref": "dense_urban_train.json",
+  "shifted_params": [
+    "n_ue_per_trxp",
+    "ue_group_speed_kmh",
+    "traffic_scale"
+  ],
+  "declared_on": "2026-11-15",
+  "bandwidth_mhz": 100,
+  "scs_khz": 30,
+  "n_rb": 273,
+  "o2i_enabled": true,
+  "o2i_model": "table_7.4.3-3",
+  "layer_name": [
+    "macro",
+    "micro"
+  ],
+  "layer_layout": [
+    "hex_grid",
+    "random_drop_in_sector"
+  ],
+  "layer_carrier_ghz": [
+    4.0,
+    4.0
+  ],
+  "layer_channel_pathloss": [
+    "UMa",
+    "UMi-StreetCanyon"
+  ],
+  "layer_channel_los_probability": [
+    "UMa",
+    "UMi-StreetCanyon"
+  ],
+  "layer_sf_corr_dist_m": [
+    [
+      37,
+      50,
+      7
+    ],
+    [
+      10,
+      13,
+      7
+    ]
+  ],
+  "layer_h_bs_m": [
+    25,
+    10
+  ],
+  "layer_min_bs_ut_distance_2d_m": [
+    35,
+    10
+  ],
+  "layer_cell_selection_bias_db": [
+    0,
+    0
+  ],
+  "room_size_m": null,
+  "layout_rows": null,
+  "layout_sites_per_row": null,
+  "layout_x0_m": null,
+  "layout_x_step_m": null,
+  "layout_row_y_m": null,
+  "n_sites": 7,
+  "isd_m": 200,
+  "cells_per_site": 3,
+  "micro_per_macro_trxp": 3,
+  "cluster_radius_m": 70,
+  "micro_micro_min_m": 20,
+  "macro_micro_min_m": 75,
+  "cell_radius_m": null,
+  "n_ue_per_trxp": 11,
+  "ue_distribution": "cluster_around_micro_plus_uniform",
+  "ue_cluster_share_ratio": 0.67,
+  "ue_group_share_ratio": [
+    0.8,
+    0.2
+  ],
+  "ue_group_env": [
+    "indoor",
+    "outdoor"
+  ],
+  "ue_group_speed_kmh": [
+    5,
+    50
+  ],
+  "ue_group_h_ut_m": [
+    1.5,
+    1.5
+  ],
+  "ue_group_floor_height_m": [
+    3,
+    null
+  ],
+  "ue_group_n_floors_max_range": [
+    [
+      4,
+      8
+    ],
+    null
+  ],
+  "ue_mobility_model": "straight_random_heading_reflect",
+  "design_peak_prb_ratio": 0.75,
+  "design_ue_per_trxp": 10,
+  "traffic_scale": 1.1,
+  "load_profile_ratios": [
+    0.2,
+    0.5,
+    1.0
+  ],
+  "load_profile_selection": "by_seed_per_episode",
+  "scheduler_policy": "max_min_fair",
+  "se_model": "truncated_shannon",
+  "se_alpha": 0.6,
+  "se_snr_min_db": -10,
+  "se_max_bps_hz": 4.4,
+  "layer_tx_max_dbm": [
+    46,
+    38
+  ],
+  "layer_tx_dynamic_range_db": [
+    20,
+    20
+  ],
+  "layer_power_model_class": [
+    "macro",
+    "micro"
+  ],
+  "layer_n_trx": [
+    2,
+    2
+  ],
+  "layer_p0_w_per_trx": [
+    130,
+    56
+  ],
+  "layer_p_sleep_w_per_trx": [
+    75,
+    39
+  ],
+  "layer_power_slope": [
+    4.7,
+    2.6
+  ],
+  "t_wake_s": 1,
+  "nf_db": 9,
+  "sinr_min_db": -8,
+  "rlf_timer_s": 1.0,
+  "rlf_n310": 1,
+  "rlf_n311": 1,
+  "rlf_in_sync_offset_db": 2,
+  "drop_threshold_pct": 1,
+  "latency_threshold_ms": 50,
+  "latency_base_ms": 4,
+  "latency_cap_ms": 500,
+  "cpu_threshold_pct": 85,
+  "cpu_idle_pct": 10,
+  "cpu_design_pct": 60,
+  "cpu_prb_weight": 0.5,
+  "prb_threshold_pct": 95,
+  "ho_a3_offset_db": 3,
+  "ho_hysteresis_db": 1,
+  "ho_ttt_ms": 320,
+  "control_step_s": 1,
+  "physics_step_s": 0.04,
+  "episode_length_s": 600,
+  "init_connection": "best_rsrp_at_t0",
+  "init_cell_state": "on",
+  "warmup_s": 0
+}

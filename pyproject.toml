@@ -1,0 +1,43 @@
+[project]
+name = "energy5g-workspace"
+version = "0.0.0"
+requires-python = ">=3.10"
+dependencies = ["energy5g-sim"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["simulator", "experiments"]
+
+[tool.uv.sources]
+energy5g-sim = { workspace = true }
+energy5g-exp = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest", "ruff", "mypy", "import-linter", "energy5g-exp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = '--import-mode=importlib --strict-markers -m "not diag"'
+pythonpath = ["simulator/src"]
+markers = [
+    "unit: isolated tests",
+    "golden: comparisons with frozen reference results",
+    "diag: opt-in diagnostic runs",
+    "slow: long-running tests",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["simulator/src", "experiments/src"]
+extend-exclude = ["3GPP", "refs", "runs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["simulator/src"]
